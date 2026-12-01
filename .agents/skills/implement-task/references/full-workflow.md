@@ -1,0 +1,86 @@
+# Full implementation workflow
+
+Read the [project records guide](project-records.md) when opening or saving task records. Assign only the roles the task needs. Send the target, task scope, acceptance criteria, and relevant evidence to each delegated agent. A single agent may follow the same role boundaries where allowed.
+
+## Roles
+
+| Role | Primary skills | Supporting skills | Responsibility and output |
+| --- | --- | --- | --- |
+| Orchestrator | [implement-task](../SKILL.md) | [read-code](../../read-code/SKILL.md) when context needs verification | Select one task, pass work between roles, and track results in `checkpoint.md` and `handoff.md`. |
+| Designer | [system-design](../../system-design/SKILL.md) | [read-code](../../read-code/SKILL.md) for the existing system, [doc-coauthoring](../../doc-coauthoring/SKILL.md) for specs, [guided-learning](../../guided-learning/SKILL.md) for a guided design discussion | Return the design, trade-offs, scope, and acceptance criteria. Update the plan when requested. |
+| Coder | [read-code](../../read-code/SKILL.md) and the relevant specialist skill | [backend](../../backend/SKILL.md), [frontend-design](../../frontend-design/SKILL.md), [devops](../../devops/SKILL.md), [mcp-builder](../../mcp-builder/SKILL.md), [webapp-testing](../../webapp-testing/SKILL.md), [theme-factory](../../theme-factory/SKILL.md), or [web-artifacts-builder](../../web-artifacts-builder/SKILL.md) | Implement the assigned task in the target repository. Return the changes, review candidate, and actual check results. |
+| Reviewer | [review-code](../../review-code/SKILL.md) | [read-code](../../read-code/SKILL.md) to trace behavior, [webapp-testing](../../webapp-testing/SKILL.md) for browser evidence | Independently review the exact candidate and write evidence, findings, and the verdict to `code-review.md`. |
+
+## Task states
+
+```text
+todo -> in_progress -> in_review -> done
+                       ^     |
+                       |     v
+                   changes_requested
+
+Any active state may be blocked with a reason and a condition for resuming.
+```
+
+In the full workflow, keep a task in `in_review` while a matching review is pending. Set it to `done` only after the reviewed candidate and the current task changes match, required checks pass, and the matching review is `APPROVED`. A tracked Fast-track task moves from `in_progress` to `done` after the same-session checks pass and the acceptance criteria are met.
+
+## Task loop and stop conditions
+
+In the full workflow, choose one goal and plan the next step. Act on that step, observe the result, verify it against the acceptance criteria, and remember the evidence in the checkpoint. Repeat only when there is a concrete next action within scope and the run's limits allow it.
+
+- **Complete:** The required checks pass, the approval matches the current task, review round, and candidate, and the completion rules in step 7 are met.
+- **Wait for review:** Keep `in_review` while the candidate or matching verdict is pending. Record what is needed to resume.
+- **Stop unfinished:** If progress is blocked, another review would exceed the three-round limit, or an applicable run limit is reached, stop further implementation and record the reason and resume condition. Use `blocked` when the limit or blocker prevents further work. A pending review can remain `in_review`. Preserve the checkpoint and write the handoff.
+
+Record any time, token, or tool-call limits supplied for the run. Use observed usage when available and flag any limit you cannot measure. Treat limits as reasons to stop, separate from the evidence needed to mark the task done.
+
+## Workflow
+
+### 1. Load context
+
+Read the current request and checkpoint. On resume, read the handoff, matching review entries, and applicable plan section as needed. Confirm the task, target workspace, and current code before acting. Use the latest request and observed workspace state to resolve conflicts. Record material disagreements in the handoff.
+
+### 2. Select one task
+
+- Honor an explicit task or finding from the user.
+- Otherwise, resume the active task in the checkpoint with its recorded scope and acceptance criteria. Continue implementation for `in_progress`, address findings for `changes_requested`, and resume from step 6 for `in_review`. Keep a pending review on the task; it does not move selection to the next `todo` item.
+- When the checkpoint points to a `blocked` task, check its recorded resume condition. If it is met, continue from the first unfinished step. Otherwise, report the blocker and use the handoff.
+- When there is no active task, prioritize an open Critical or High finding tied to the current project and a real task, then the first `todo` task whose dependencies are complete.
+- Record the selected task, its state, and its start or resume point in the checkpoint. Keep a task already waiting for review in `in_review`.
+
+### 3. Understand the change
+
+If the project has a `memory.md`, search its headings by component, symbol, or symptom. Open only matching entries, then check their repository and conditions. Skip superseded entries and check the source against the current checkout before acting. Use the current request, repository instructions, and source plan to resolve conflicts.
+
+Read and trace the relevant code. Use [read-code](../../read-code/SKILL.md) when needed. Delegate unresolved architecture decisions to the Designer before implementation. Record the goal, task source, acceptance criteria, and likely affected files in the checkpoint. Before editing, preserve a baseline for the task files using the [review contract](review-contract.md#file-snapshots) if a commit range may be unavailable or include unrelated work. Extend the baseline before editing newly identified files. Break a large task into smaller steps there and raise any proposed plan changes in the handoff.
+
+### 4. Implement
+
+Stay within the selected task. Record useful out-of-scope findings separately in the checkpoint. Follow the repository's conventions, use a task or finding ID in commit messages when committing, and update the checkpoint after meaningful progress so the next session can resume.
+
+When the task adds or changes a deliberate `shortcut:`, record its file and line, known limit, and the condition for revisiting it in that task's checkpoint. Carry it into the handoff if it affects the next action.
+
+### 5. Observe and verify
+
+Use the repository's tests, lint, and type checks as relevant. Record the commands, the code state tested, and actual results, including failures and checks that could not run. If a required check fails or cannot run and you cannot resolve it within the task, mark the task `blocked`, record the reason and how to resume, and go to the handoff.
+
+### 6. Submit or resume review
+
+- Use the [review contract](review-contract.md) to identify the candidate as a full commit range or a file snapshot. Use a snapshot for uncommitted changes or a workspace without Git. If material needed to verify the candidate is missing, record what is needed to resume.
+- When resuming an `in_review` task with a pending submission, match the round and candidate against the current task changes. If they match and a verdict is recorded, go to step 7. If they match and no verdict is recorded, keep the submission pending. If the candidate changed, rerun affected checks before submitting the replacement.
+- If the reviewer is unavailable or `review-code` has no usable instructions, leave the task `in_review` and record the pending review in the handoff. An unsubmitted request does not consume a round.
+- Before a new submission, run the [review gate](../SKILL.md#review-gate) with `--require-review` and `--submitted-rounds` set to the number already submitted for this task. Count distinct rounds from the checkpoint and review history, including pending submissions. A prepared candidate is not a submitted round. If the gate returns `blocked`, mark the task `blocked` and record the decision needed in the handoff. If it returns `review`, dispatch the next round to [review-code](../../review-code/SKILL.md) with the task, candidate, files, test results, and acceptance criteria. Record the dispatch in the checkpoint. Use a reviewer subagent when available and authorized. Otherwise, follow the single-agent review path if permitted and label the result as self-review. Keep the task pending when independent review is required and unavailable.
+
+Route security-sensitive diffs to `review-code` for the usual candidate review. Use the dedicated [security-review](../../security-review/SKILL.md) for an explicitly requested audit or an applicable repository requirement, typically on a release candidate. Record the results and any pending required checks if the audit is part of this task's acceptance criteria.
+
+### 7. Act on the review
+
+- Use a recorded verdict only if its task ID, round, and commit range or snapshot ID match the pending review. Recheck the current task files against the submitted candidate and check for task changes outside it. If the candidate or acceptance criteria changed, keep the task `in_review`, rerun affected checks, and request a fresh review.
+- Set `done` when the matching verdict is `APPROVED`, the required checks pass, and no Critical or High finding for this task remains `open`, `fixed`, or `disputed`. Update the checkpoint and any existing status cell in the local harness plan.
+- For `CHANGES_REQUESTED`, close the pending round in the checkpoint and run the review gate with the updated count before making another fix. If the gate returns `blocked`, mark the task `blocked` and write the handoff. Otherwise set the task to `changes_requested`, make the fixes, and mark findings `fixed` with evidence or `disputed` with the reason. Repeat verification and submit the next review round. Only the reviewer closes findings.
+
+### 8. Write the handoff
+
+Refresh `handoff.md` at the end of the session, including when blocked or waiting for review. Record the task and state, branch or candidate if known, what changed, why work stopped, and one concrete next action if work remains. Include unresolved blockers or plan questions. Keep detailed history and test evidence in the checkpoint.
+
+After saving records, run the [record verifier](project-records.md#verify-project-records).

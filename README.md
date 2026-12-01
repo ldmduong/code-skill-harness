@@ -67,11 +67,19 @@ python scripts/init_project.py my-app
 
 The initializer preserves existing records. Use `--only checkpoint` or repeat `--only` to create just the records you need. The [project templates](.agents/skills/implement-task/templates/) show the record format.
 
-Use the verifier after filling in the records. It reports missing fields and possible secrets in memory with line numbers. Add `--mode fast-track` to check only the checkpoint and memory files that exist.
+The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--mode fast-track` to check any existing checkpoint, memory, and memory archive.
 
 ```sh
 python scripts/verify_records.py my-app
 ```
+
+Enable the pre-commit check once in each clone using Python 3.10 or newer.
+
+```sh
+python scripts/install_record_hook.py
+```
+
+In a project with the installed harness, use `python .skill-harness/scripts/install_record_hook.py`. If the project already manages Git hooks, the installer prints the command to add to its existing hook. The hook checks changed records in the Git index, so stage any corrections before retrying the commit. Newly added records can use the unedited project templates as scaffolds. The harness repository's `Verify project records` GitHub Actions workflow checks changed records on pull requests and pushes to `main`.
 
 | File | Use it to find |
 | --- | --- |
@@ -81,6 +89,12 @@ python scripts/verify_records.py my-app
 | `memory.md` | Verified decisions, discoveries, and pitfalls worth reusing on later tasks. |
 
 Store only durable observations in memory. Search relevant headings first, then check the source against the current code before using an entry. Keep sensitive project details out of records you share.
+
+Mark an outdated entry with `[superseded]` at the end of its heading. After memory updates, the workflow archives marked entries into `memory-archive.md` when `memory.md` exceeds 200 lines. Run it manually from the harness root or pass `--max-lines` to choose a different threshold.
+
+```sh
+python scripts/prune_memory.py my-app
+```
 
 ## Skills
 

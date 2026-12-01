@@ -1,0 +1,43 @@
+name: Verify project records
+
+on:
+  pull_request:
+    paths:
+      - 'projects/**'
+      - 'scripts/verify_records.py'
+      - 'scripts/init_project.py'
+      - '.agents/skills/implement-task/templates/**'
+      - '.github/workflows/verify-records.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'projects/**'
+      - 'scripts/verify_records.py'
+      - 'scripts/init_project.py'
+      - '.agents/skills/implement-task/templates/**'
+      - '.github/workflows/verify-records.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  records:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify changed records
+        env:
+          RECORDS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$RECORDS_DIFF_BASE"
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then
+            base="$(git hash-object -w -t tree --stdin </dev/null)"
+          fi
+          python -B scripts/verify_records.py --base "$base"

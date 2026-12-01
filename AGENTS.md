@@ -29,6 +29,8 @@ Take the first option that fully meets the request:
 
 ## Roles and workflow
 
+Open linked skills and references only when the task or selected workflow calls for them.
+
 For implementation tasks, run the [review gate](.agents/skills/implement-task/SKILL.md#review-gate) before choosing a workflow. It requires Reviewer for logic, API, data, security, and changes to two or more files, with at most three submitted rounds. Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) when the gate permits it and the work has clear criteria, low risk, and fits in one session. For standalone requests outside implementation, use the relevant skill directly. When delegation is available for the full workflow, assign the work to the appropriate agent. A single agent can follow the same role boundaries in sequence where permitted.
 
 | Role | Primary skills | Supporting skills | Responsibility and output |
@@ -40,7 +42,7 @@ For implementation tasks, run the [review gate](.agents/skills/implement-task/SK
 
 1. The orchestrator delegates architecture decisions to the designer when needed. If the task and its acceptance criteria are clear, start with the coder.
 2. The orchestrator gives the coder the target repository, scope, and acceptance criteria. When using a file snapshot, give the coder the [baseline instructions](.agents/skills/implement-task/references/review-contract.md#file-snapshots) before editing. After implementation, send the exact review candidate, criteria, and check results to the reviewer.
-3. If review requests changes, give the findings to the coder and submit the updated candidate for a new review within the [task loop's stop conditions](.agents/skills/implement-task/SKILL.md#task-loop-and-stop-conditions). Use the checkpoint to resume a pending round. Mark the task complete only when the current candidate has passed the required checks and has a matching approval.
+3. If review requests changes, give the findings to the coder and submit the updated candidate for a new review within the [task loop's stop conditions](.agents/skills/implement-task/references/full-workflow.md#task-loop-and-stop-conditions). Use the checkpoint to resume a pending round. Mark the task complete only when the current candidate has passed the required checks and has a matching approval.
 
 Use [security-review](.agents/skills/security-review/SKILL.md) for a dedicated audit requested by the user or required by the target repository, typically before release. Routine code review checks the affected security controls within the diff.
 

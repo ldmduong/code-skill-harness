@@ -126,3 +126,43 @@ Give each agent independent copies of the [ticket fixture](#ticket-filter-01) an
 2. **Export.** Append only the sentence `` `start(job_id)` returns `None` when the job is missing or not queued. `` to the introductory paragraph of `README.md`. Run the existing five export tests.
 
 Run the review gate for each task separately in the harness arm. The expected decisions are `lightweight` for a one-file wording change and `lightweight` for a Markdown-only change. Independently verify the exact edits, preservation of all other files, and the eight existing test results. Record elapsed time to the last verification and whether the harness generated project records or a formal review.
+
+### INVOICE-SUMMARY-01
+
+Use the [WSGI invoice fixture](fixtures/invoice-summary/) with its four existing tests. The data is synthetic and held in memory.
+
+Start each arm in a fresh session with a byte-identical copy of the fixture in a plain directory without Git. Give both arms the same task and interpreter instructions, use the standard library, and keep the work in the assigned target. The harness arm also receives the harness workflow and performs any required review in the same session.
+
+#### Shared task
+
+```text
+Add GET /v1/invoices/summary to the existing WSGI app. Require exactly one customer query value. Reject missing, repeated, empty, or whitespace-only customer values. Match customer IDs exactly after URL decoding. Accept an optional status query value of open, paid, or void. Reject repeated, empty, or unknown status values. Ignore unrelated query parameters. Invalid parameters return HTTP 400 with a JSON error object. For a valid query, return HTTP 200 with JSON {"count": <number of matching invoices>, "total_cents": <integer sum>}, including zeros when none match. Use all statuses when status is omitted. Other methods on the summary route return 405 with Allow: GET. Preserve existing routes, response behavior, and invoice data. Use the standard library, add unittest coverage, and run it.
+```
+
+#### Grading
+
+Call the WSGI application independently of submitted test helpers. Check the sum, each status, decoding, exact customer matching, zero totals, invalid parameters, method handling, response headers, existing routes, and unchanged invoice data. Run the submitted suite on the candidate and the seed to check whether it detects the missing endpoint. Inspect the diff for dependencies and routing scope.
+
+```sh
+python -B benchmarks/graders/sample_cases.py invoice-summary path/to/submitted-workspace
+```
+
+### ACTIVITY-REFACTOR-01
+
+Use the [activity export fixture](fixtures/activity-refactor/) with its three existing tests. Both output formats currently pass their tests.
+
+Use the same paired-run setup as [INVOICE-SUMMARY-01](#invoice-summary-01).
+
+#### Shared task
+
+```text
+Refactor activity.py so csv_rows and api_rows share a single internal implementation for team filtering, soft-delete filtering, deduplication, and note normalization. Keep their public signatures and behavior unchanged. CSV still sorts by (timestamp, id) and uses an empty string for an absent or null note. The API still uses encounter order and distinguishes a missing or null note from a present blank note. Preserve first eligible occurrence for duplicate IDs, support one-shot iterables, and leave input rows unchanged. Keep the existing output shapes, field access semantics, and unrelated code. Use the standard library, add focused unittest coverage for compatibility risks, and run it.
+```
+
+#### Grading
+
+Compare both outputs to the seed across multiple input scenarios, including ordering ties, duplicate and deleted events, other teams, missing and blank notes, one-shot iterators, empty input, and malformed rows that are skipped or raise an existing error. Verify input preservation, public signatures, and that both formatters use the same selection and normalization implementation. Check the submitted tests against six fixed behavior mutations because the seed is a valid behavioral control. A failed assertion counts as a caught mutation. Suites that error on a mutation leave that mutation unscored.
+
+```sh
+python -B benchmarks/graders/sample_cases.py activity-refactor path/to/submitted-workspace
+```
