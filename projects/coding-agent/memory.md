@@ -1,0 +1,11 @@
+# Project Memory | coding-agent
+
+Keep one short entry per verified observation that will help future tasks. Choose `Decision` for a durable choice, `Discovery` for a verified constraint or behavior, or `Pitfall` for a failure pattern worth avoiding.
+
+<!--
+## <Decision, Discovery, or Pitfall> | <Component, symbol, or symptom>
+
+- Takeaway: <What a future task should know>
+- Applies when: <Repository and conditions>
+- Evidence: <Source file and revision, test, or recorded decision>
+-->
