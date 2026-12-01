@@ -1,13 +1,15 @@
 ---
 name: security-review
-description: Review code, diffs, and configuration for security weaknesses and recommend defensive fixes. Use for a security review or when a change affects access controls, untrusted input, secrets, sensitive data, or privileged operations.
+description: Perform a dedicated security audit when requested, especially for a release candidate. Inspect code, configuration, and dependencies for weaknesses and recommend defensive fixes.
 ---
 
 # Security Review
 
 ## Establish the scope
 
-Identify the target repository, revision or diff, and relevant security requirements. For a task review, use the submitted commit range or file snapshot as defined in the [review contract](../implement-task/references/review-contract.md). Use the [read-code workflow](../read-code/SKILL.md) to trace the relevant entry points, trust boundaries, and security decisions. Check which code and configuration are actually active before reporting a finding.
+Identify the target repository, revision or diff, and relevant security requirements. For a pre-release audit, use the intended release candidate and inspect its exposed entry points, effective deployment configuration, and dependencies. For a requested task audit, use the submitted commit range or file snapshot as defined in the [review contract](../implement-task/references/review-contract.md).
+
+Use the [read-code workflow](../read-code/SKILL.md) to trace the relevant entry points, trust boundaries, and security decisions. Check which code and configuration are actually active before reporting a finding.
 
 ## Inspect the affected controls
 

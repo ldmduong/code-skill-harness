@@ -23,6 +23,8 @@ security_sensitive: false
 
 Use one candidate type. For committed changes, use the full base and head commit IDs in `commit_range`. For a file snapshot, replace `commit_range` with `snapshot_id` and `snapshot_manifest` as described below. Record any test failure or check that could not run as such.
 
+Set `security_sensitive` to flag controls affected by the diff for the code reviewer. A dedicated security audit is a separate request or repository requirement.
+
 ### File snapshots
 
 1. Preserve the starting state before editing each task path. Record absent paths for additions. Use original file copies or an existing revision when it matches the actual starting state. Preserve pre-existing local changes in the baseline. If the baseline is missing, recover it from reliable evidence before submitting a diff.

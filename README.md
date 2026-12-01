@@ -1,8 +1,28 @@
 # Code Skill Harness
 
-A Markdown-based workflow for using Codex across coding projects. It gives the agent reusable skills for design, implementation, and review, plus project records it can use to pick up work in a fresh session.
+A Markdown-based workflow for Codex, Claude Code, Google Antigravity, and GitHub Copilot. It gives the agent reusable skills for design, implementation, and review, plus project records it can use to pick up work in a fresh session.
 
-## Quick start
+## Install into a project
+
+With Git and Python 3 installed, clone the harness and point the installer at your project. For example, in PowerShell:
+
+```powershell
+git clone https://github.com/ldmduong/code-skill-harness.git "D:\code-skill-harness"
+python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame"
+```
+
+Open `D:\pixelgame` in your coding agent. Ask `Use the implement-task skill for this project. Fix the Restart button and run the relevant tests.`
+
+| Agent | Installed entry points |
+| --- | --- |
+| Codex | `AGENTS.md` and `.agents/skills/`. [Documentation](https://learn.chatgpt.com/docs/build-skills) |
+| Claude Code | `CLAUDE.md` imports `AGENTS.md`, and `.claude/skills/` loads the skills. [Instructions](https://code.claude.com/docs/en/memory#agentsmd) · [Skills](https://code.claude.com/docs/en/skills) |
+| Google Antigravity | `AGENTS.md` and `.agents/skills/`. [Documentation](https://antigravity.google/docs/customization-discovery/) |
+| GitHub Copilot | `.github/copilot-instructions.md` and `.agents/skills/`. [Instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) · [Skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) |
+
+The four agents share the same `.skill-harness/` files and keep their project records in `.skill-harness/projects/`. The installer preserves existing project instructions and skips existing skill folders with the same name. Rerunning against the same source keeps the installation in place. A different version of an existing runtime file is reported for manual reconciliation.
+
+## Use the harness from its own checkout
 
 Clone the harness and start Codex from its root so it can find [`AGENTS.md`](AGENTS.md) and the skills under [`.agents/skills/`](.agents/skills/).
 
@@ -24,7 +44,7 @@ To pick it up in a fresh session, open the harness again and ask Codex to resume
 
 ## Workflow
 
-Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) for small, low-risk tasks that can be completed in one session. You can ask for it with `Use Fast-track for this change.` Codex applies the change, inspects it, and runs the relevant checks without a Designer, separate review round, or handoff. It uses the checkpoint for progress worth keeping and memory for verified lessons useful to later tasks.
+Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) for small, low-risk tasks that can be completed in one session. You can ask for it with `Use Fast-track for this change.` The agent applies the change, inspects it, and runs the relevant checks without a Designer, separate review round, or handoff. It uses the checkpoint for progress worth keeping and memory for verified lessons useful to later tasks.
 
 The [review gate](.agents/skills/implement-task/SKILL.md#review-gate) sends logic, API, data, security, and changes to two or more files to the full workflow. It allows in-session review for a confirmed one-file typo, Markdown-only edit, or formatting change. User or repository requirements can also require formal review. The gate limits each task to three submitted rounds. The shared workflow tools live in [`scripts/`](scripts/).
 
@@ -45,7 +65,7 @@ Keep records for each target in its own `projects/<project>/` folder. The task w
 python scripts/init_project.py my-app
 ```
 
-The initializer preserves existing records. Use `--only checkpoint` or repeat `--only` to create just the records you need. [`projects/coding-agent/`](projects/coding-agent/) shows the layout.
+The initializer preserves existing records. Use `--only checkpoint` or repeat `--only` to create just the records you need. The [project templates](.agents/skills/implement-task/templates/) show the record format.
 
 Use the verifier after filling in the records. It reports missing fields and possible secrets in memory with line numbers. Add `--mode fast-track` to check only the checkpoint and memory files that exist.
 
@@ -66,11 +86,14 @@ Store only durable observations in memory. Search relevant headings first, then 
 
 | Area | Available skills |
 | --- | --- |
-| Task workflow | [implement-task](.agents/skills/implement-task/SKILL.md), [read-code](.agents/skills/read-code/SKILL.md), [review-code](.agents/skills/review-code/SKILL.md), [security-review](.agents/skills/security-review/SKILL.md) |
+| Task workflow | [implement-task](.agents/skills/implement-task/SKILL.md), [read-code](.agents/skills/read-code/SKILL.md), [review-code](.agents/skills/review-code/SKILL.md) |
+| Pre-release or focused security audit | [security-review](.agents/skills/security-review/SKILL.md) |
 | Architecture and delivery | [system-design](.agents/skills/system-design/SKILL.md), [backend](.agents/skills/backend/SKILL.md), [devops](.agents/skills/devops/SKILL.md), [mcp-builder](.agents/skills/mcp-builder/SKILL.md) |
 | Frontend and browser | [frontend-design](.agents/skills/frontend-design/SKILL.md), [webapp-testing](.agents/skills/webapp-testing/SKILL.md), [web-artifacts-builder](.agents/skills/web-artifacts-builder/SKILL.md), [theme-factory](.agents/skills/theme-factory/SKILL.md) |
 | Writing and learning | [doc-coauthoring](.agents/skills/doc-coauthoring/SKILL.md), [guided-learning](.agents/skills/guided-learning/SKILL.md) |
 | Evaluation | [eval-harness](.agents/skills/eval-harness/SKILL.md) |
+
+For a release candidate, ask `Use $security-review to audit this release candidate.` Routine code review checks affected security controls within the change.
 
 The core workflow is defined in Markdown. Skills with helper scripts document their own tooling requirements.
 

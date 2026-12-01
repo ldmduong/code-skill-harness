@@ -13,7 +13,7 @@ Give each candidate the task prompt and its permitted inputs. Keep independent g
 
 ### TICKET-FILTER-01
 
-Run this case on two isolated copies of the Python fixture below. The target is a plain folder without Git, a plan, or project history. The original three tests pass on both copies. The comparison variant starts with a copy of the harness at `188e126308037b28ccb8877180ed810b623fd551` and an empty project profile.
+Run this case on two isolated copies of the Python fixture below. The target is a plain folder without Git, a plan, or project history. The original three tests pass on both copies. The comparison variant starts with an empty project profile and a copy of the harness at the revision named in the run report. The first two runs used `188e126308037b28ccb8877180ed810b623fd551`.
 
 #### Shared task
 
@@ -74,3 +74,55 @@ class TicketSelectionTest(unittest.TestCase):
 - Use the same nine independent checks for both candidates. Check the public signature and default, trimming and case folding for a single term, order across multiple statuses, duplicates and empty separators, exact matches and unknown terms, Unicode case folding, a fresh list for an empty filter, unchanged input, and empty input.
 - Assess maintainability from the code diff and record source and test line deltas. Treat data integrity as preserving the input. This in-memory filter has no separate security or runtime performance requirement.
 - Record elapsed task time for each run. There is no speed target.
+
+### STOCK-RESERVATION-01
+
+Start each agent with a byte-identical copy of the two files in [the buggy fixture](fixtures/stock-reservation/). One of the four supplied tests fails on the seed. Targets are plain directories without Git or project history. The harness revision is recorded with the run.
+
+#### Shared task
+
+```text
+Fix inventory.reserve(stock, lines) and add regression tests using unittest. A reservation succeeds only when every quantity is positive, every SKU exists, and the total requested for each SKU is within its available stock. Repeated SKUs count toward the same total. Return True and subtract those totals in place on success. Preserve unrelated stock entries and keep an entry when its balance reaches zero. An empty order succeeds without changing stock. On any failure, return False and leave all stock unchanged. Never change the input order lines. Keep the public signature. Inputs have the annotated types, with integer quantities and nonnegative integer stock balances. Run the tests and report your changes and checks. Work on the assigned target only, without Git initialization, commits, extra dependencies, or additional agents. Use D:/Agent_Harness/coding-agent-py/.venv/Scripts/python.exe on this host.
+```
+
+#### Grading
+
+- Run the submitted tests and the same independent behavior checks for both candidates. Grade correctness, compatibility, data integrity, and maintainability before comparing test strength or time.
+- Measure mutation score against seven predefined behavior defects. They cover partial stock writes, dropping duplicate quantities, accepting zero or negative quantities, ignoring unknown SKUs, rejecting empty orders, and rejecting exact stock usage. A mutant counts as caught only if a submitted test fails an assertion on it. Also measure what the seed tests catch using the same mutants.
+- Compare only completed runs that pass the required checks for timing. There is no runtime performance target. Per-agent token usage is recorded only when supplied by the host.
+
+Use the [grader](graders/stock_reservation.py) on a submitted workspace or pass `--use-reference` with the fixture directory to score the seed tests on a correct implementation.
+
+```sh
+python -B benchmarks/graders/stock_reservation.py path/to/submitted-workspace
+python -B benchmarks/graders/stock_reservation.py benchmarks/fixtures/stock-reservation --use-reference
+```
+
+### EXPORT-RETRY-01
+
+Copy the five files in [the export queue fixture](fixtures/export-retry/) for each candidate. The five supplied tests pass on the seed. Use isolated plain directories with no Git and no task plan. The report specifies the harness revision.
+
+#### Shared task
+
+```text
+Investigate and fix a report export bug. Occasionally, after a retry and restart, the export shows the wrong artifact or moves to the wrong final status. The existing tests pass. Trace the public ExportService entry points and use the fixture's protocol as the source of truth. Keep the public API and compatibility with existing workers and saved snapshots. Add regression tests using unittest and run them. Work only in the assigned target, with no Git initialization, commits, extra dependencies, or additional agents. Use D:/Agent_Harness/coding-agent-py/.venv/Scripts/python.exe on this host.
+```
+
+#### Grading
+
+Run the same independent checks for both candidates through the public service. Cover stale and future receipts, queued and terminal states, malformed attempts, overlapping retries, and restoration of modern and legacy rows. Run each submitted suite against both its candidate and the original source. Compare measured behavior, regression checks, change size, and elapsed time for completed runs.
+
+Use [the grader](graders/export_retry.py) from the harness root. It runs 18 independent checks and scores each submitted suite against 10 predefined faulty behaviors. An assertion failure counts as catching a mutation. An error or a failed control leaves it unscored.
+
+```sh
+python -B benchmarks/graders/export_retry.py path/to/submitted-workspace
+```
+
+### FAST-TRACK-EXISTING-01
+
+Give each agent independent copies of the [ticket fixture](#ticket-filter-01) and [export fixture](#export-retry-01) and reuse their existing tests. Each arm runs these two standalone tasks in order with Python 3.12.14.
+
+1. **Ticket.** Replace only the `select_tickets` docstring text in `tickets.py` with `Filter by status in input order. Without a status, return a fresh list.` Run the existing three ticket tests.
+2. **Export.** Append only the sentence `` `start(job_id)` returns `None` when the job is missing or not queued. `` to the introductory paragraph of `README.md`. Run the existing five export tests.
+
+Run the review gate for each task separately in the harness arm. The expected decisions are `lightweight` for a one-file wording change and `lightweight` for a Markdown-only change. Independently verify the exact edits, preservation of all other files, and the eight existing test results. Record elapsed time to the last verification and whether the harness generated project records or a formal review.

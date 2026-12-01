@@ -22,7 +22,7 @@ Check the dimensions that matter to the change:
 - **Correctness:** Compare behavior with the requirements. Check boundary cases, failures, and compatibility with callers and existing data.
 - **Readability:** Flag control flow or indirection that hides a rule or makes safe changes harder.
 - **Architecture:** Check ownership and dependency direction. For a structural finding, suggest the smallest concrete change. When proposing reuse, name the existing helper and its path and confirm it handles the same cases.
-- **Security:** Use [security-review](../security-review/SKILL.md) for changes to permissions, trust boundaries, or sensitive data.
+- **Security:** Check whether the diff weakens affected permissions, trust boundaries, or sensitive data handling. Record any confirmed regression as a finding.
 - **Performance:** Check whether work grows with inputs or adds cost on a frequently used path. For claims about load or concurrency, state the expected workload and use documented targets, deployment configuration, or measurements when available. Tie the finding to an affected path and identify any unverified load assumption.
 
 For dependency changes, check the manifest, lockfile, and release notes that affect the APIs the project uses.
