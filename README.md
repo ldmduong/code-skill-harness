@@ -62,6 +62,11 @@ The core workflow is defined in Markdown. Skills with helper scripts document th
 
 Use [`benchmarks/cases.md`](benchmarks/cases.md) to define tasks with a known starting state and acceptance checks. Compare the same cases against a baseline in fresh sessions. Record correctness, safety, code quality, token use, and wall time in [`benchmarks/results.md`](benchmarks/results.md). The repository currently provides the benchmark format and rubric.
 
-## Credits
+## License and credits
 
-This harness uses and adapts skills from [Anthropic's Agent Skills repository](https://github.com/anthropics/skills). The PR analyzer draws on [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill). Memory retrieval draws on [Claude-Mem's search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx). See the license notices in the individual skill folders.
+Original contributions to Code Skill Harness are licensed under the [Apache License, Version 2.0](LICENSE). Third-party materials retain their upstream terms.
+
+- **Anthropic Agent Skills.** The `frontend-design`, `mcp-builder`, `theme-factory`, `web-artifacts-builder`, and `webapp-testing` folders retain their upstream Apache 2.0 license files. The adapted `doc-coauthoring` skill has an unconfirmed upstream license and is outside the scope of this repository's license declaration. [Source repository](https://github.com/anthropics/skills) · [Upstream `doc-coauthoring` license discussion](https://github.com/anthropics/skills/issues/2274)
+- **Claude-Mem.** Its approach of searching before loading detailed observations inspired the per-project memory workflow. [Claude-Mem search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx)
+- **Ponytail.** The guidance in [`AGENTS.md`](AGENTS.md) on making the smallest complete change is adapted from Ponytail. [Upstream guidance](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md) · [MIT license notice](LICENSE.ponytail)
+- **awesome-skills/code-review-skill.** The PR analyzer is adapted from this review skill. [Source repository](https://github.com/awesome-skills/code-review-skill) · [MIT license notice](.agents/skills/review-code/LICENSE.upstream)
