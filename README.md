@@ -24,6 +24,10 @@ To pick it up in a fresh session, open the harness again and ask Codex to resume
 
 ## Workflow
 
+Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) for small, low-risk tasks that can be completed in one session. You can ask for it with `Use Fast-track for this change.` Codex applies the change, inspects it, and runs the relevant checks without a Designer, separate review round, or handoff. It uses the checkpoint for progress worth keeping and memory for verified lessons useful to later tasks.
+
+The [review gate](.agents/skills/implement-task/SKILL.md#review-gate) sends logic, API, data, security, and changes to two or more files to the full workflow. It allows in-session review for a confirmed one-file typo, Markdown-only edit, or formatting change. User or repository requirements can also require formal review. The gate limits each task to three submitted rounds. The shared workflow tools live in [`scripts/`](scripts/).
+
 | Role | Responsibility |
 | --- | --- |
 | Orchestrator | Select one task, coordinate the other roles, and record progress, checks, and the next action. |
@@ -35,7 +39,19 @@ These roles can run in sequence within one session or be delegated when subagent
 
 ## Project records
 
-Keep records for each target in its own `projects/<project>/` folder. The task workflow initializes missing records as needed. [`projects/coding-agent/`](projects/coding-agent/) shows the layout.
+Keep records for each target in its own `projects/<project>/` folder. The task workflow initializes the records needed for the chosen mode. You can also create all four from their templates by running this command from the harness root with Python 3.
+
+```sh
+python scripts/init_project.py my-app
+```
+
+The initializer preserves existing records. Use `--only checkpoint` or repeat `--only` to create just the records you need. [`projects/coding-agent/`](projects/coding-agent/) shows the layout.
+
+Use the verifier after filling in the records. It reports missing fields and possible secrets in memory with line numbers. Add `--mode fast-track` to check only the checkpoint and memory files that exist.
+
+```sh
+python scripts/verify_records.py my-app
+```
 
 | File | Use it to find |
 | --- | --- |

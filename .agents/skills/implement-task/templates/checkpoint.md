@@ -5,6 +5,10 @@
 - **Current task:**
 - **Updated:**
 
+## Acceptance criteria
+
+<!-- Record the criteria for the current task. Update this section when selecting another task. -->
+
 ## Task status
 
 | Task | Title or source section | Status | Review round | Notes |

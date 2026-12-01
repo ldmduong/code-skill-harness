@@ -29,7 +29,7 @@ Take the first option that fully meets the request:
 
 ## Roles and workflow
 
-Use these roles for tasks tracked by the harness. For a standalone request, use the relevant skill directly. When delegation is available, assign the work to the appropriate agent. A single agent can follow the same role boundaries in sequence.
+For implementation tasks, run the [review gate](.agents/skills/implement-task/SKILL.md#review-gate) before choosing a workflow. It requires Reviewer for logic, API, data, security, and changes to two or more files, with at most three submitted rounds. Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) when the gate permits it and the work has clear criteria, low risk, and fits in one session. For standalone requests outside implementation, use the relevant skill directly. When delegation is available for the full workflow, assign the work to the appropriate agent. A single agent can follow the same role boundaries in sequence where permitted.
 
 | Role | Primary skills | Supporting skills | Responsibility and output |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ Use these roles for tasks tracked by the harness. For a standalone request, use 
 
 ## Track project work
 
-The orchestrator records progress and checks in `checkpoint.md` and the next concrete action or blocker in `handoff.md`. The reviewer owns review rounds and verdicts in `code-review.md`. When resuming, confirm that the saved notes match the current request, task, and workspace. Apply the [review contract](.agents/skills/implement-task/references/review-contract.md) to confirm that approval matches the task, round, and candidate, either a commit range or a file snapshot.
+In the full workflow, the orchestrator records progress and checks in `checkpoint.md` and the next concrete action or blocker in `handoff.md`. The reviewer owns review rounds and verdicts in `code-review.md`. When resuming, confirm that the saved notes match the current request, task, and workspace. Apply the [review contract](.agents/skills/implement-task/references/review-contract.md) to confirm that approval matches the task, round, and candidate, either a commit range or a file snapshot.
 
 The orchestrator keeps verified decisions, discoveries, and pitfalls that can help future tasks in the project's `memory.md`. Search headings for the confirmed target repository and verify the source of any entry before applying it.
 
