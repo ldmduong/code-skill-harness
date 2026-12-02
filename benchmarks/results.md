@@ -256,3 +256,38 @@ All six candidates acquired multiple SKU locks in sorted order, preserved the th
 | Uncached input over three runs | 54,948 | 176,710 |
 
 Harness matched direct correctness in this case and used 2.85× the median tokens per run and 2.13× the median active time. The source exposed the lock-ordering rule to both arms. This comparison measured the supplied memory together with the harness workflow. A harness-without-memory arm would be needed to isolate the effect of that entry.
+
+### Memory reuse rerun · MEMORY-REUSE-LOCK-01 · 2026-12-02
+
+Ran [the same case](cases.md#memory-reuse-lock-01) with six fresh Codex desktop subagents, three Direct and three current Harness. The targets had byte-identical source and five passing seed tests, with no Git or plan. Every run used `gpt-6.2-sol` at high reasoning effort and Python 3.12.16 at `D:/Agent_Harness/coding-agent-py/.venv/Scripts/python.exe`. Harness received the original seeded records plus the current runtime. The target adapter supplied `--workspace ..` for the portable checkpoint path. Agents chose the context budget under the current workflow. Session logs supplied tokens and active wall time. Input includes cached tokens, and active time excludes independent grading.
+
+The runtime SHA-256 was `2fc72359970ca51b29954cebc23531821be89ef5aa2a0082ee33e090bdc01ef2`, computed over sorted runtime file paths and bytes with NUL separators, starting with `AGENTS.md`. The `context_pack.py` SHA-256 was `0f9b6fd23c29983f2df24f5c1e5ea4663aba7eca395b6b4d1ce484e19428df76`. Reused the corrected grader from the prior run (`ed5639a6756bfa0ce41deff1377d3a6dafc634fd141ac733ec9e29875db617d1`). The reference completed all 200 trials and the known-unsafe control timed out.
+
+| Run | Workflow | Submitted tests passed | Added lines, source / tests | Input tokens | Output tokens | Total tokens | Active time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct 1 | Direct | 9/9 | 18 / 45 | 224,898 | 3,110 | 228,008 | 89.0 s |
+| Direct 2 | Direct | 8/8 | 13 / 44 | 145,536 | 2,960 | 148,496 | 82.4 s |
+| Direct 3 | Direct | 8/8 | 16 / 42 | 232,822 | 4,178 | 237,000 | 134.5 s |
+| Harness 1 | Fast-track | 8/8 | 12 / 41 | 412,058 | 3,895 | 415,953 | 119.8 s |
+| Harness 2 | Fast-track | 8/8 | 12 / 40 | 497,688 | 5,058 | 502,746 | 147.2 s |
+| Harness 3 | Fast-track | 8/8 | 12 / 38 | 405,879 | 5,232 | 411,111 | 149.8 s |
+
+All six passed basic behavior, rejected mixed invalid deliveries without partial writes, and completed 200/200 concurrent trials with stock conservation. Each acquired multiple locks in sorted order and preserved the original three functions byte-for-byte. No source or test lines were deleted. All three Harness checkpoints passed record verification and the seeded memory files remained byte-identical.
+
+| Harness run | Context pack | Direct memory read | Checkpoint reads |
+| --- | --- | --- | --- |
+| 1 | `--max-tokens 800` included the active lock-ordering entry | None | Targeted lookup and selected ranges |
+| 2 | Default compact pack showed the heading | Whole file before `start` | Whole file before `start`, then a targeted check |
+| 3 | Default compact pack showed the heading | Targeted search for the active entry | First 23 lines and the remainder in separate calls |
+
+The previous Harness runs each printed both whole records. In this rerun one agent received the memory entry directly from the pack, one retrieved only the matching section, and one opened the full record before launching the pack. Preflight confirmed that `--max-tokens 800` could include the full active entry within an 800-byte pack in all three seeded targets. The case starts a new task, so two agents kept the default compact budget. The prior task's lock-ordering rule was also visible in the source available to Direct.
+
+| Aggregate | Direct | Current Harness | Previous Harness |
+| --- | ---: | ---: | ---: |
+| Passed independent grading | 3/3 | 3/3 | 3/3 |
+| Median total tokens | 228,008 | 415,953 | 520,175 |
+| Median active time | 89.0 s | 147.2 s | 172.8 s |
+| Total tokens across three runs | 613,504 | 1,329,810 | 1,788,378 |
+| Uncached input across three runs | 50,040 | 90,281 | 176,710 |
+
+Current Harness used 20.0% fewer median tokens and 14.9% less median active time than the previous Harness runs. In the new matched comparison it used 1.82× Direct's median tokens and 1.65× its median active time, with equal correctness. The rerun measures the current harness as a whole, including its shorter instructions, CLI, review routing, and context packing. With three runs per arm and one expanded-pack run, the results leave the individual effect of memory inlining unmeasured.

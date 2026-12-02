@@ -1,6 +1,6 @@
 # Full implementation workflow
 
-Read the [project records guide](project-records.md) when opening or saving task records. Assign only the roles the task needs. Send the target, task scope, acceptance criteria, and relevant evidence to each delegated agent. A single agent may follow the same role boundaries where allowed.
+Read the [project records guide](project-records.md) when opening or saving task records. Use the [one-session rule](../../../../AGENTS.md#roles-and-workflow) and perform only the roles the task needs. When delegating, send the target, scoped assignment, acceptance criteria, and relevant evidence.
 
 ## Roles
 
@@ -9,7 +9,7 @@ Read the [project records guide](project-records.md) when opening or saving task
 | Orchestrator | [implement-task](../SKILL.md) | [read-code](../../read-code/SKILL.md) when context needs verification | Select one task, pass work between roles, record results in `checkpoint.md`, and write a handoff if the session ends with unfinished work. |
 | Designer | [system-design](../../system-design/SKILL.md) | [read-code](../../read-code/SKILL.md) for the existing system, [doc-coauthoring](../../doc-coauthoring/SKILL.md) for specs, [guided-learning](../../guided-learning/SKILL.md) for a guided design discussion | Return the design, trade-offs, scope, and acceptance criteria. Update the plan when requested. |
 | Coder | [read-code](../../read-code/SKILL.md) and the relevant specialist skill | [backend](../../backend/SKILL.md), [frontend-design](../../frontend-design/SKILL.md), [devops](../../devops/SKILL.md), [mcp-builder](../../mcp-builder/SKILL.md), [webapp-testing](../../webapp-testing/SKILL.md), [theme-factory](../../theme-factory/SKILL.md), or [web-artifacts-builder](../../web-artifacts-builder/SKILL.md) | Implement the assigned task in the target repository. Return the changes, review candidate, and actual check results. |
-| Reviewer | [review-code](../../review-code/SKILL.md) | [read-code](../../read-code/SKILL.md) to trace behavior, [webapp-testing](../../webapp-testing/SKILL.md) for browser evidence | Independently review the exact candidate and write evidence, findings, and the verdict to `code-review.md`. |
+| Reviewer | [review-code](../../review-code/SKILL.md) | [read-code](../../read-code/SKILL.md) to trace behavior, [webapp-testing](../../webapp-testing/SKILL.md) for browser evidence | Review the exact candidate and write evidence, findings, and the verdict to `code-review.md`. |
 
 ## Task states
 
@@ -52,7 +52,7 @@ Start with the current request and the [context pack](project-records.md#start-w
 
 Use the context pack's memory headings to find relevant entries. Check their repository, conditions, and evidence against the current checkout before acting. Use the current request, repository instructions, and source plan to resolve conflicts.
 
-Read and trace the relevant code. Use [read-code](../../read-code/SKILL.md) when needed. Delegate unresolved architecture decisions to the Designer before implementation. Record the goal, task source, acceptance criteria, and likely affected files in the checkpoint. Before editing, preserve a baseline for the task files using the [review contract](review-contract.md#file-snapshots) if a commit range may be unavailable or include unrelated work. Extend the baseline before editing newly identified files. Break a large task into smaller steps there and raise any proposed plan changes in the handoff.
+Read and trace the relevant code. Use [read-code](../../read-code/SKILL.md) when needed. Handle unresolved architecture decisions in the Designer role before implementation. Record the goal, task source, acceptance criteria, and likely affected files in the checkpoint. Before editing, preserve a baseline for the task files using the [review contract](review-contract.md#file-snapshots) if a commit range may be unavailable or include unrelated work. Extend the baseline before editing newly identified files. Break a large task into smaller steps there and raise any proposed plan changes in the handoff.
 
 ### 4. Implement
 
@@ -69,7 +69,8 @@ Use the repository's tests, lint, and type checks as relevant. Record the comman
 - Use the [review contract](review-contract.md) to identify the candidate as a full commit range or a file snapshot. Use a snapshot for uncommitted changes or a workspace without Git. If material needed to verify the candidate is missing, record what is needed to resume.
 - When resuming an `in_review` task with a pending submission, match the round and candidate against the current task changes. If they match and a verdict is recorded, go to step 7. If they match and no verdict is recorded, keep the submission pending. If the candidate changed, rerun affected checks before submitting the replacement.
 - If the reviewer is unavailable or `review-code` has no usable instructions, leave the task `in_review` and record the pending review in the handoff. An unsubmitted request does not consume a round.
-- Before a new submission, run the [review gate](../SKILL.md#review-gate) with `--require-review` and `--submitted-rounds` set to the number already submitted for this task. Count distinct rounds from the checkpoint and review history, including pending submissions. A prepared candidate is not a submitted round. If the gate returns `blocked`, mark the task `blocked` and record the decision needed in the handoff. If it returns `review`, dispatch the next round to [review-code](../../review-code/SKILL.md) with the task, candidate, files, test results, and acceptance criteria. Record the dispatch in the checkpoint. Use a reviewer subagent when available and authorized. Otherwise, follow the single-agent review path if permitted and label the result as self-review. Keep the task pending when independent review is required and unavailable.
+- Before a new submission, run the [review gate](../SKILL.md#review-gate) with `--require-review` and `--submitted-rounds` set to the number already submitted for this task. Count distinct rounds from the checkpoint and review history, including pending submissions. A prepared candidate is not a submitted round. If the gate returns `blocked`, mark the task `blocked` and record the decision needed in the handoff. If it returns `review`, submit the task, candidate, files, test results, and acceptance criteria to the Reviewer role and record the round in the checkpoint.
+- Run [review-code](../../review-code/SKILL.md) in the same session by default and add `**Review mode:** self-review` to the review entry in `code-review.md`. Apply the one-session rule when deciding whether to delegate. If the user or repository requires independent review, or a concrete risk requires an independent cross-check, use an authorized reviewer. Keep the task pending if that review is unavailable.
 
 Route security-sensitive diffs to `review-code` for the usual candidate review. Use the dedicated [security-review](../../security-review/SKILL.md) for an explicitly requested audit or an applicable repository requirement, typically on a release candidate. Record the results and any pending required checks if the audit is part of this task's acceptance criteria.
 
@@ -83,4 +84,4 @@ Route security-sensitive diffs to `review-code` for the usual candidate review. 
 
 Apply the [session handoff rule](project-records.md#session-handoff). Write a handoff when work remains at the end of the session, including when blocked, out of time or context, or waiting for review or user input. On completion, clear the current task's existing handoff if present. Keep detailed history and test evidence in the checkpoint.
 
-After saving records, run the [record verifier](project-records.md#verify-project-records). Pass `--require-handoff` when stopping with unfinished work.
+After saving records, run [`harness_cli.py finish`](project-records.md#verify-project-records) with `--records-only` to reuse the checks run on the candidate. Pass `--require-handoff` when stopping with unfinished work and `--memory-updated` when you changed memory.

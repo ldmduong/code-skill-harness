@@ -2,7 +2,7 @@
 """Print a compact, read-only project context block."""
 
 import argparse
-from itertools import islice
+from itertools import combinations, islice
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
@@ -47,11 +47,14 @@ def active_task(task: str, rows: list[str]) -> tuple[str, str]:
     return task, ""
 
 
-def memory_matches(lines: list[str], terms: set[str]) -> list[str]:
+def memory_matches(memory: dict[str, list[str]], terms: set[str]) -> list[str]:
     matches = []
-    for heading in sections(lines):
+    for heading in memory:
         entry = MEMORY_HEADING.fullmatch(heading)
-        if not entry or heading.casefold().endswith("[superseded]") or contains_secret(heading):
+        if (
+            not entry or heading.casefold().endswith("[superseded]") or contains_secret(heading)
+            or any(not (char.isprintable() or char == "\t") for char in heading)
+        ):
             continue
         overlap = len(terms & keywords(entry[2]))
         if overlap:
@@ -255,13 +258,50 @@ def memory_outline(matches: list[str], size: int, maximum: int) -> str:
     return limit("Memory: " + matches[0], size - len(suffix)) + suffix
 
 
+def inline_memory(matches: list[str], memory: dict[str, list[str]], size: int) -> str:
+    if not 1 <= len(matches) <= 2:
+        return ""
+    bodies = {}
+    for heading in matches:
+        body = memory[heading]
+        if not any(line.strip() for line in body) or any(
+            contains_secret(line) or any(not (char.isprintable() or char == "\t") for char in line)
+            for line in body
+        ):
+            continue
+        bodies[heading] = f"## {heading}\n" + "\n".join(body).strip("\n")
+    for count in range(len(bodies), 0, -1):
+        for included in combinations(bodies, count):
+            candidate = "Memory entries:\n" + "\n\n".join(
+                bodies[heading] if heading in included else f"See memory.md: {heading}" for heading in matches
+            )
+            if len(candidate.encode("utf-8")) <= size:
+                return candidate
+    return ""
+
+
+def checkpoint_sections(checkpoint: bytes) -> tuple[list[str], dict[str, list[str]]]:
+    lines = markdown_lines(checkpoint.decode("utf-8-sig"))
+    metadata_end = next((i for i, line in enumerate(lines) if re.match(r"^\s*##\s", line)), len(lines))
+    return lines[:metadata_end], sections(lines)
+
+
+def target_workspace(project: Path, metadata: list[str], workspace: Path | None) -> Path | None:
+    if workspace is not None:
+        return workspace
+    recorded = field(metadata, "Target workspace")
+    if meaningful(recorded):
+        return project / Path(recorded).expanduser()
+    if HARNESS_ROOT.name == INSTALL_DIR:
+        return HARNESS_ROOT.parent
+    return None
+
+
 def context_pack(
     project: Path, workspace: Path | None, terms: list[str], max_tokens: int | None = None,
+    *, guide: bool = False,
 ) -> str:
-    checkpoint = markdown_lines((read_record(project / "checkpoint.md") or b"").decode("utf-8-sig"))
-    metadata_end = next((i for i, line in enumerate(checkpoint) if re.match(r"^\s*##\s", line)), len(checkpoint))
-    metadata = checkpoint[:metadata_end]
-    headings = sections(checkpoint)
+    metadata, headings = checkpoint_sections(read_record(project / "checkpoint.md") or b"")
     task_id = field(metadata, "Current task")
     task, state = active_task(task_id, headings.get("Task status", []))
     search = keywords(" ".join(terms)) if terms else keywords(task) - COMMON_WORDS
@@ -270,13 +310,7 @@ def context_pack(
         if not terms:
             search.clear()
 
-    if workspace is None:
-        recorded = field(metadata, "Target workspace")
-        if meaningful(recorded):
-            workspace = project / Path(recorded).expanduser()
-        elif HARNESS_ROOT.name == INSTALL_DIR:
-            workspace = HARNESS_ROOT.parent
-
+    workspace = target_workspace(project, metadata, workspace)
     changes = status(workspace)
     pending = state in PAUSED_STATES
     budget = min(MAX_BUDGET, max_tokens if max_tokens is not None else DEFAULT_BUDGET)
@@ -285,8 +319,13 @@ def context_pack(
     )
     if not expanded:
         budget = min(budget, FAST_TRACK_BUDGET)
+    guidance = "Read records only for missing details.\n"
+    if guide and budget > len(guidance) + 60:
+        budget -= len(guidance)
+    else:
+        guidance = ""
 
-    memory = markdown_lines((read_record(project / "memory.md") or b"").decode("utf-8-sig"))
+    memory = sections(markdown_lines((read_record(project / "memory.md") or b"").decode("utf-8-sig")))
     matches = memory_matches(memory, search)
     task_line = f"Task: {task or 'none open'}" + (f" [{state}]" if state else "")
     if changes is None:
@@ -304,6 +343,11 @@ def context_pack(
 
     reserve = 55 if matches else 30
     available = budget - sum(len(line.encode("utf-8")) + 1 for line in lines)
+    if guidance and workspace is not None:
+        entry = f"Workspace: {workspace.resolve()}"
+        if entry.isprintable() and not contains_secret(entry) and len(entry.encode("utf-8")) + 1 <= available - reserve:
+            lines.append(entry)
+            available -= len(entry.encode("utf-8")) + 1
     command = field(metadata, "Test command") if task and task_id else ""
     if (
         meaningful(command)
@@ -318,9 +362,25 @@ def context_pack(
             lines.insert(3 if "Done" in handoff else 2, entry)
             available -= size
 
+    hot = headings.get("Hot files", []) if task_id and task else []
+    code = inline_code(workspace, changes, hot) if expanded else []
+    code_size = sum(len(line.encode("utf-8")) + 1 for line in code)
+    # Keep complete code when it fits. A partial excerpt can yield room to a complete memory entry.
+    inline_space = available - 1 - (code_size if code_size <= available - reserve else 0)
+    memory_summary = inline_memory(matches, memory, inline_space)
+    if not memory_summary and changes and 1 <= len(matches) <= 2:
+        short_status = f"Git status: {len(changes)} changed"
+        saved = len(lines[1].encode("utf-8")) - len(short_status)
+        if saved > 0:
+            memory_summary = inline_memory(matches, memory, inline_space + saved)
+            if memory_summary:
+                lines[1] = short_status
+                available += saved
+    if memory_summary:
+        reserve = len(memory_summary.encode("utf-8")) + 1
+
     if expanded:
-        hot = headings.get("Hot files", []) if task_id and task else []
-        snippet = fit_code(inline_code(workspace, changes, hot), available - reserve)
+        snippet = fit_code(code, available - reserve)
         if snippet:
             lines.extend(snippet)
         else:
@@ -329,10 +389,23 @@ def context_pack(
             files.extend(path for path in module_files(workspace, changes or [], search) if path not in files)
             if files and available > reserve + 1:
                 lines.append(limit("Module files: " + "; ".join(files), min(budget // 6, available - reserve - 1)))
+    if guidance and task:
+        criteria = "; ".join(
+            line.strip() for line in headings.get("Acceptance criteria", [])
+            if meaningful(line) and not contains_secret(line)
+        )
+        if criteria:
+            space = budget - reserve - sum(len(line.encode("utf-8")) + 1 for line in lines)
+            entry = f"Criteria: {criteria}"
+            if len(entry.encode("utf-8")) + 1 > space:
+                entry = "Criteria: see checkpoint.md"
+            if len(entry.encode("utf-8")) + 1 <= space:
+                lines.append(limit(entry, space - 1))
     # A UTF-8 byte ceiling is conservative on byte-level tokenizers.
     remaining = budget - 1 - sum(len(line.encode("utf-8")) + 1 for line in lines)
-    lines.append(memory_outline(matches, remaining, 5 if expanded else 2))
-    return limit("\n".join(lines), budget - 1) if remaining < 1 else "\n".join(lines)
+    lines.append(memory_summary or memory_outline(matches, remaining, 5 if expanded else 2))
+    summary = limit("\n".join(lines), budget - 1) if remaining < 1 else "\n".join(lines)
+    return guidance + summary
 
 
 def main() -> None:

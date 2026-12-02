@@ -55,7 +55,7 @@ The [review gate](.agents/skills/implement-task/SKILL.md#review-gate) allows Fas
 | Coder | Read the relevant code, make the smallest complete change, and run the checks that cover it. |
 | Reviewer | Review the exact candidate and record evidence, findings, and a verdict. |
 
-These roles can run in sequence within one session or be delegated when subagents are available. A self-contained request can supply its own acceptance criteria. If the task belongs to an existing plan, link the plan in the checkpoint. Review a commit range for committed changes or a file snapshot for uncommitted changes and folders without Git. [Task workflow](.agents/skills/implement-task/SKILL.md) · [Review contract](.agents/skills/implement-task/references/review-contract.md)
+Run the necessary roles in one session by default, including Full Workflow review. Use a subagent only for an independent cross-check or when a task with six or more affected files benefits from delegating a specific role. A self-contained request can supply its own acceptance criteria. If the task belongs to an existing plan, link the plan in the checkpoint. Review a commit range for committed changes or a file snapshot for uncommitted changes and folders without Git. [Task workflow](.agents/skills/implement-task/SKILL.md) · [Review contract](.agents/skills/implement-task/references/review-contract.md)
 
 ## Project records
 
@@ -67,14 +67,14 @@ python scripts/init_project.py my-app
 
 The initializer preserves existing records. Use `--only checkpoint` or repeat `--only` to create just the records you need. The [project templates](.agents/skills/implement-task/templates/) show the record format.
 
-Start a session on an existing project with the [context pack](.agents/skills/implement-task/references/project-records.md#start-with-a-context-pack).
+Start a session with the [context pack](.agents/skills/implement-task/references/project-records.md#start-with-a-context-pack). It includes a short instruction for opening only records with relevant missing details.
 
 ```sh
-python scripts/context_pack.py my-app
-python scripts/context_pack.py my-app --max-tokens 800 --keyword invoices
+python scripts/harness_cli.py start my-app
+python scripts/harness_cli.py start my-app --max-tokens 800 --keyword invoices
 ```
 
-The compact pack includes the open task, short Git status, and up to two memory headings. The expanded pack includes up to five headings, tracked paths in relevant modules, and a blocker from the current task's unfinished handoff. Omitted memory matches are counted so you can look up more entries when needed. By default, the pack uses a budget of 350 for a compact session and 600 when at least four files have changes or the task is blocked, under review, or awaiting changes. Set `--max-tokens 300` for a compact pack or a value such as `800` for an expanded pack. The output uses a conservative UTF-8 byte limit with a hard cap of 1000.
+The compact pack includes the open task, short Git status, and up to two memory headings. The expanded pack includes up to five headings, tracked paths in relevant modules, and a blocker from the current task's unfinished handoff. When one or two entries match, the pack includes their text if it fits. Use the listed headings to look up any missing entries. By default, the pack uses a budget of 350 for a compact session and 600 when at least four files have changes or the task is blocked, under review, or awaiting changes. Set `--max-tokens 300` for a compact pack or a value such as `800` for an expanded pack. The output uses a conservative UTF-8 byte limit with a hard cap of 1000.
 
 The target comes from `--workspace`, the checkpoint's `Target workspace`, or the installed harness's parent project. Relative checkpoint paths resolve from that file. The pack searches memory using the task ID and title, or the terms passed with repeated `--keyword` flags. Module paths come from changed directories or, on a clean working tree, from tracked paths matching the search terms. In the two-character Git status, a dot marks an unchanged column.
 
@@ -84,10 +84,10 @@ Record the current task's verified `Test command` on one line in the checkpoint.
 
 Write `handoff.md` when a session ends with unfinished work. Create it with `python scripts/init_project.py my-app --only handoff` when needed. When a task is done, leave a missing handoff absent and clear an existing handoff for that task. [Session handoff rule](.agents/skills/implement-task/references/project-records.md#session-handoff)
 
-The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--require-handoff` when pausing unfinished work. Add `--mode fast-track` when verifying records edited during Fast-track.
+Finish after updating the records. The command runs the checkpoint's confirmed `Test command` in the target workspace, records `Last test result`, and checks the records. Add `--records-only` when tests already ran or when pausing, `--require-handoff` to check a pause handoff, and `--memory-updated` after editing memory. The verifier reports missing fields and locations of possible secrets. [Finish options](.agents/skills/implement-task/references/project-records.md#verify-project-records)
 
 ```sh
-python scripts/verify_records.py my-app
+python scripts/harness_cli.py finish my-app --mode fast-track
 ```
 
 Enable the pre-commit check once in each clone using Python 3.10 or newer.
