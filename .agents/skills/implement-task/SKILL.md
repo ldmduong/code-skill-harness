@@ -9,11 +9,20 @@ Handle one task and apply the review gate before initializing project records. O
 
 For an existing project, run the [context pack](references/project-records.md#start-with-a-context-pack) once at session start. Use the current request and confirm any record details needed before acting.
 
+## Pause and resume
+
+On a client without automatic history compaction, pause when the client reports low context while there is still room to save progress. Use the same steps when the user asks to pause.
+
+- **Pause with work remaining.** Update `checkpoint.md` with the current task ID, target workspace, acceptance criteria, completed work, and actual check results. Follow the [session handoff rule](references/project-records.md#session-handoff) to record why work stopped and the next concrete action. Run the [record verifier](references/project-records.md#verify-project-records) with `--require-handoff`. Give the user the project slug and task ID for the new chat.
+- **Resume in a new chat.** Start with the context pack. Read the matching checkpoint and handoff, confirm the task and target against the current workspace, and pick up the first unfinished step. Reuse check results that still match the code. Honor any pending review and its recorded round.
+
 ## Review gate
 
 Run [`scripts/review_gate.py`](../../../scripts/review_gate.py) from the harness root with Python, the task's affected workspace-relative paths, and a `--kind` for each applicable category. Include added and removed files. Exclude unrelated changes and harness project records. Use `logic` for behavior and `api` for interface changes. Use `schema` (or the existing `data` category) for changes to data models or persisted formats, `architecture` for structural design changes, and `security` for changes to security controls. Use `docs`, `typo`, or `format` for changes limited to Markdown documentation, wording, or formatting.
 
 Pass `--self-check` for a low-risk logic or API change when automated checks cover its acceptance criteria. Use the planned checks before editing and their passing results for the final gate.
+
+Before choosing Fast-track for a change to existing core behavior, confirm that existing automated tests cover the affected path and its critical failure cases. If that coverage is missing or cannot be verified, pass `--require-review` and use Full Workflow regardless of file count. Add focused regression tests and include their results in the formal review.
 
 ```sh
 python scripts/review_gate.py --kind api --self-check app.py test_app.py

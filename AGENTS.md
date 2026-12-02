@@ -27,9 +27,7 @@ Take the first option that fully meets the request:
 
 Open linked skills and references only when the task or selected workflow calls for them.
 
-For implementation tasks, run the [review gate](.agents/skills/implement-task/SKILL.md#review-gate) before choosing a workflow. Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) by default for low-risk work in up to three files that fits in one session. For logic or API changes, the Coder runs the agreed tests and inspects the final diff in the same pass. Use Full Workflow for four or more files, schema, architecture, or security changes, or when the user, repository, or task state requires it. Submit at most two review rounds. If the second review requests changes, stop and record the findings and the decision needed from the user in `handoff.md`.
-
-For standalone requests outside implementation, use the relevant skill directly. When delegation is available for the full workflow, assign the work to the appropriate agent. A single agent can follow the same role boundaries in sequence where permitted.
+For implementation, use [implement-task](.agents/skills/implement-task/SKILL.md) and run its [review gate](.agents/skills/implement-task/SKILL.md#review-gate) to select Fast-track or Full Workflow. For standalone requests, use the relevant skill directly.
 
 | Role | Primary skills | Supporting skills | Responsibility and output |
 | --- | --- | --- | --- |
@@ -38,17 +36,13 @@ For standalone requests outside implementation, use the relevant skill directly.
 | Coder | [read-code](.agents/skills/read-code/SKILL.md) and the relevant specialist skill | [backend](.agents/skills/backend/SKILL.md), [frontend-design](.agents/skills/frontend-design/SKILL.md), [devops](.agents/skills/devops/SKILL.md), [mcp-builder](.agents/skills/mcp-builder/SKILL.md), [webapp-testing](.agents/skills/webapp-testing/SKILL.md), [theme-factory](.agents/skills/theme-factory/SKILL.md), or [web-artifacts-builder](.agents/skills/web-artifacts-builder/SKILL.md) | Implement the assigned task in the target repository. Return the changes, review candidate, and actual check results. |
 | Reviewer | [review-code](.agents/skills/review-code/SKILL.md) | [read-code](.agents/skills/read-code/SKILL.md) to trace behavior, [webapp-testing](.agents/skills/webapp-testing/SKILL.md) for browser evidence | Independently review the exact candidate and write evidence, findings, and the verdict to `code-review.md`. |
 
-1. The orchestrator delegates architecture decisions to the designer when needed. If the task and its acceptance criteria are clear, start with the coder.
-2. The orchestrator gives the coder the target repository, scope, and acceptance criteria. When using a file snapshot, give the coder the [baseline instructions](.agents/skills/implement-task/references/review-contract.md#file-snapshots) before editing. After implementation, send the exact review candidate, criteria, and check results to the reviewer.
-3. If review requests changes, give the findings to the coder and submit the updated candidate for a new review within the [task loop's stop conditions](.agents/skills/implement-task/references/full-workflow.md#task-loop-and-stop-conditions). Use the checkpoint to resume a pending round. Mark the task complete only when the current candidate has passed the required checks and has a matching approval.
+Follow [Full Workflow](.agents/skills/implement-task/references/full-workflow.md#workflow) for role handoffs, review evidence, and stop conditions. Delegate where authorized or follow the role boundaries in sequence where permitted.
 
 Use [security-review](.agents/skills/security-review/SKILL.md) for a dedicated audit requested by the user or required by the target repository, typically before release. Routine code review checks the affected security controls within the diff.
 
 ## Track project work
 
-In the full workflow, the orchestrator records progress and checks in `checkpoint.md`. Write `handoff.md` only when the session ends with unfinished work. Follow the [session handoff rule](.agents/skills/implement-task/references/project-records.md#session-handoff) when pausing or completing a resumed task. The reviewer owns review rounds and verdicts in `code-review.md`. When resuming, confirm that the saved notes match the current request, task, and workspace. Apply the [review contract](.agents/skills/implement-task/references/review-contract.md) to confirm that approval matches the task, round, and candidate, either a commit range or a file snapshot.
-
-The orchestrator keeps verified decisions, discoveries, and pitfalls that can help future tasks in the project's `memory.md`. Search headings for the confirmed target repository and verify the source of any entry before applying it.
+Use the [project records guide](.agents/skills/implement-task/references/project-records.md) for `checkpoint.md`, `code-review.md`, `handoff.md`, and `memory.md`. Keep progress and checks in the checkpoint and review verdicts in the review record. Write a handoff only for unfinished work. Save verified, reusable observations in memory. On resume, match saved notes to the current task and workspace.
 
 ## Maintain skills and report results
 
