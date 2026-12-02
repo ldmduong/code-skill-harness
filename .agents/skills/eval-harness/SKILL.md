@@ -1,6 +1,6 @@
 ---
 name: eval-harness
-description: Benchmark a Skill-harness skill or workflow against a baseline using paired coding tasks. Use to compare correctness, safety, code quality, token usage, and speed between harness variants.
+description: Use when benchmarking a Skill-harness workflow or comparing harness variants on matched coding tasks.
 ---
 
 # Evaluate the Harness

@@ -6,7 +6,7 @@ Read the [project records guide](project-records.md) when opening or saving task
 
 | Role | Primary skills | Supporting skills | Responsibility and output |
 | --- | --- | --- | --- |
-| Orchestrator | [implement-task](../SKILL.md) | [read-code](../../read-code/SKILL.md) when context needs verification | Select one task, pass work between roles, and track results in `checkpoint.md` and `handoff.md`. |
+| Orchestrator | [implement-task](../SKILL.md) | [read-code](../../read-code/SKILL.md) when context needs verification | Select one task, pass work between roles, record results in `checkpoint.md`, and write a handoff if the session ends with unfinished work. |
 | Designer | [system-design](../../system-design/SKILL.md) | [read-code](../../read-code/SKILL.md) for the existing system, [doc-coauthoring](../../doc-coauthoring/SKILL.md) for specs, [guided-learning](../../guided-learning/SKILL.md) for a guided design discussion | Return the design, trade-offs, scope, and acceptance criteria. Update the plan when requested. |
 | Coder | [read-code](../../read-code/SKILL.md) and the relevant specialist skill | [backend](../../backend/SKILL.md), [frontend-design](../../frontend-design/SKILL.md), [devops](../../devops/SKILL.md), [mcp-builder](../../mcp-builder/SKILL.md), [webapp-testing](../../webapp-testing/SKILL.md), [theme-factory](../../theme-factory/SKILL.md), or [web-artifacts-builder](../../web-artifacts-builder/SKILL.md) | Implement the assigned task in the target repository. Return the changes, review candidate, and actual check results. |
 | Reviewer | [review-code](../../review-code/SKILL.md) | [read-code](../../read-code/SKILL.md) to trace behavior, [webapp-testing](../../webapp-testing/SKILL.md) for browser evidence | Independently review the exact candidate and write evidence, findings, and the verdict to `code-review.md`. |
@@ -30,7 +30,7 @@ In the full workflow, choose one goal and plan the next step. Act on that step, 
 
 - **Complete:** The required checks pass, the approval matches the current task, review round, and candidate, and the completion rules in step 7 are met.
 - **Wait for review:** Keep `in_review` while the candidate or matching verdict is pending. Record what is needed to resume.
-- **Stop unfinished:** If progress is blocked, another review would exceed the three-round limit, or an applicable run limit is reached, stop further implementation and record the reason and resume condition. Use `blocked` when the limit or blocker prevents further work. A pending review can remain `in_review`. Preserve the checkpoint and write the handoff.
+- **Stop unfinished:** If progress is blocked, a second review requests changes, or an applicable run limit is reached, stop further implementation and record the reason and resume condition. Use `blocked` when the limit or blocker prevents further work. A pending review can remain `in_review`. Preserve the checkpoint and write the handoff.
 
 Record any time, token, or tool-call limits supplied for the run. Use observed usage when available and flag any limit you cannot measure. Treat limits as reasons to stop, separate from the evidence needed to mark the task done.
 
@@ -38,7 +38,7 @@ Record any time, token, or tool-call limits supplied for the run. Use observed u
 
 ### 1. Load context
 
-Read the current request and checkpoint. On resume, read the handoff, matching review entries, and applicable plan section as needed. Confirm the task, target workspace, and current code before acting. Use the latest request and observed workspace state to resolve conflicts. Record material disagreements in the handoff.
+Start with the current request and the [context pack](project-records.md#start-with-a-context-pack). On resume, confirm the task state and acceptance criteria in the checkpoint. Consult the applicable plan, matching review entries, and the [handoff for the unfinished task](project-records.md#session-handoff) as needed. Confirm the task, target workspace, and current code before acting. Use the latest request and observed workspace state to resolve conflicts. Record material disagreements in the checkpoint.
 
 ### 2. Select one task
 
@@ -50,7 +50,7 @@ Read the current request and checkpoint. On resume, read the handoff, matching r
 
 ### 3. Understand the change
 
-If the project has a `memory.md`, search its headings by component, symbol, or symptom. Open only matching entries, then check their repository and conditions. Skip superseded entries and check the source against the current checkout before acting. Use the current request, repository instructions, and source plan to resolve conflicts.
+Use the context pack's memory headings to find relevant entries. Check their repository, conditions, and evidence against the current checkout before acting. Use the current request, repository instructions, and source plan to resolve conflicts.
 
 Read and trace the relevant code. Use [read-code](../../read-code/SKILL.md) when needed. Delegate unresolved architecture decisions to the Designer before implementation. Record the goal, task source, acceptance criteria, and likely affected files in the checkpoint. Before editing, preserve a baseline for the task files using the [review contract](review-contract.md#file-snapshots) if a commit range may be unavailable or include unrelated work. Extend the baseline before editing newly identified files. Break a large task into smaller steps there and raise any proposed plan changes in the handoff.
 
@@ -77,10 +77,10 @@ Route security-sensitive diffs to `review-code` for the usual candidate review. 
 
 - Use a recorded verdict only if its task ID, round, and commit range or snapshot ID match the pending review. Recheck the current task files against the submitted candidate and check for task changes outside it. If the candidate or acceptance criteria changed, keep the task `in_review`, rerun affected checks, and request a fresh review.
 - Set `done` when the matching verdict is `APPROVED`, the required checks pass, and no Critical or High finding for this task remains `open`, `fixed`, or `disputed`. Update the checkpoint and any existing status cell in the local harness plan.
-- For `CHANGES_REQUESTED`, close the pending round in the checkpoint and run the review gate with the updated count before making another fix. If the gate returns `blocked`, mark the task `blocked` and write the handoff. Otherwise set the task to `changes_requested`, make the fixes, and mark findings `fixed` with evidence or `disputed` with the reason. Repeat verification and submit the next review round. Only the reviewer closes findings.
+- For `CHANGES_REQUESTED`, close the pending round in the checkpoint and run the review gate with the updated count before making another fix. If the gate returns `blocked`, record the blocked state, candidate, and unresolved findings in the checkpoint, then [close the session](#8-close-the-session) with the decision needed from the user. Otherwise set the task to `changes_requested`, make the fixes, and mark findings `fixed` with evidence or `disputed` with the reason. Repeat verification and submit the next review round. Only the reviewer closes findings.
 
-### 8. Write the handoff
+### 8. Close the session
 
-Refresh `handoff.md` at the end of the session, including when blocked or waiting for review. Record the task and state, branch or candidate if known, what changed, why work stopped, and one concrete next action if work remains. Include unresolved blockers or plan questions. Keep detailed history and test evidence in the checkpoint.
+Apply the [session handoff rule](project-records.md#session-handoff). Write a handoff when work remains at the end of the session, including when blocked, out of time or context, or waiting for review or user input. On completion, clear the current task's existing handoff if present. Keep detailed history and test evidence in the checkpoint.
 
-After saving records, run the [record verifier](project-records.md#verify-project-records).
+After saving records, run the [record verifier](project-records.md#verify-project-records). Pass `--require-handoff` when stopping with unfinished work.

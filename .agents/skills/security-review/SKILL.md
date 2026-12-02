@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Perform a dedicated security audit when requested, especially for a release candidate. Inspect code, configuration, and dependencies for weaknesses and recommend defensive fixes.
+description: Use when a dedicated defensive security audit is requested or required, including audits of release candidates.
 ---
 
 # Security Review

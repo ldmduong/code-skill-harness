@@ -1,6 +1,6 @@
 ---
 name: guided-learning
-description: Teach a concept with a concrete example, give progressive hints, help learners check their reasoning, or suggest a next step for practice. Use when the user asks to understand or practice a concept or work through a problem with guidance.
+description: Use when the user asks to learn a concept, practice a skill, or work through a problem with hints.
 ---
 
 # Help Learners Think for Themselves

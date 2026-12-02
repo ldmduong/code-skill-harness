@@ -1,6 +1,6 @@
 ---
 name: review-code
-description: Review current code, a diff, or an implement-task candidate for actionable bugs, regressions, and missing verification. Use to verify findings and record a review with evidence from the code and checks.
+description: Use when reviewing existing code, a diff, or a submitted task candidate for bugs, regressions, or missing tests.
 ---
 
 # Review Code

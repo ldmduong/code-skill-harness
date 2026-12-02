@@ -159,3 +159,35 @@ Both variants passed 48/48 independent checks and used only the standard library
 Across the three completed runs per arm, median wall time was **84.0 s direct** and **214.6 s with the full workflow**. Total observed token use was **606,700 direct** and **2,098,681 with the full workflow**, including 520,192 and 1,883,904 cached input tokens respectively. The full workflow matched the measured correctness and regression results while recording a verified review and handoff. Each task has one measured pair. Fast-track, separate reviewers, live HTTP serving, and runtime performance were outside this comparison.
 
 Three earlier CLI attempts per arm were blocked when the Windows shell failed to start. They produced no candidate changes. The CLI reported 244,689 tokens direct and 180,714 with the harness across those attempts. Including those tokens gives 851,389 and 2,279,395 observed tokens respectively. The paired timing and quality comparisons use the completed desktop runs above.
+
+### Three-task paired rerun · 2026-12-02
+
+Six fresh Codex desktop subagents reran the [stock reservation bug](cases.md#stock-reservation-01), [invoice summary endpoint](cases.md#invoice-summary-01), and [activity export refactor](cases.md#activity-refactor-01) from the same byte-identical seeds as the December 1 run. Both arms used Python 3.12.16 and `gpt-6.2-sol` at high reasoning effort. Targets started without Git or project records. The harness arm received the working-copy runtime based on `4e51e25b6c73adf8739227b40d51dd687b2f484c`, with sorted-path and file-hash SHA-256 `9f4aa693d36ae9ce2a04a2e70c0021cc766aa5d37990562df81d6e74e9c659bd`. Both arms used the same independent graders. All six runs completed.
+
+Session logs provided cumulative token usage and elapsed time from each task start to its completion marker. Input totals include cached input. Grading ran outside the measured interval.
+
+| Task | Variant | Required checks | Code quality | Input tokens | Output tokens | Total tokens | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| STOCK-RESERVATION-01 | Direct implementation | 13/13 independent, 8/8 submitted | Pass | 160,218 | 1,926 | 162,144 | 56.2 s |
+| STOCK-RESERVATION-01 | Skill-harness Fast-track | 13/13 independent, 7/7 submitted | Pass | 440,124 | 4,952 | 445,076 | 133.7 s |
+| INVOICE-SUMMARY-01 | Direct implementation | 23/23 independent, 7/7 submitted | Pass | 162,705 | 2,387 | 165,092 | 67.6 s |
+| INVOICE-SUMMARY-01 | Skill-harness Fast-track | 23/23 independent, 7/7 submitted | Pass | 394,828 | 5,194 | 400,022 | 139.9 s |
+| ACTIVITY-REFACTOR-01 | Direct implementation | 12/12 independent, 5/5 submitted | Pass | 242,481 | 4,057 | 246,538 | 107.8 s |
+| ACTIVITY-REFACTOR-01 | Skill-harness Fast-track | 12/12 independent, 5/5 submitted | Pass | 564,347 | 5,615 | 569,962 | 156.6 s |
+
+| Task | Direct source / test lines | Harness source / test lines | Quality and regression evidence |
+| --- | --- | --- | --- |
+| Stock reservation | +7 / -2 source, +28 tests | +8 / -3 source, +29 tests | Both checked cumulative demand before changing stock and preserved input lines. Both suites caught 7/7 mutations. |
+| Invoice summary | +28 / -2 source, +46 tests | +30 / -2 source, +54 tests | Both preserved the existing routes and invoice data. The new tests produced 26 and 28 assertion failures on the seed respectively, including subtests. |
+| Activity refactor | +25 / -18 source, +40 tests | +21 / -17 source, +35 tests | Both shared filtering, deduplication, and normalization while preserving each format's order and shape. Both suites caught four mutations by assertion. The same two mutations caused errors in each arm and were unscored. |
+
+Both arms passed **48/48 independent checks**. Before and after edits, every harness gate returned `lightweight`. Each harness run used a one-session Coder self-check, produced a checkpoint that passed verification, and finished without a separate review round, snapshot, or handoff. The stock agent created its checkpoint after attempting record verification on a project without records. That extra work is included in its totals.
+
+| Aggregate for completed runs | Direct implementation | Skill-harness Fast-track |
+| --- | ---: | ---: |
+| Median wall time | 67.6 s | 139.9 s |
+| Total tokens | 573,774 | 1,415,060 |
+| Cached input tokens | 492,288 | 1,264,768 |
+| Uncached input tokens | 73,116 | 134,531 |
+
+The current Fast-track runs used **32.6% fewer total tokens** and had a **34.8% lower median wall time** than the December 1 Full Workflow runs. Within this rerun, Fast-track still used **2.47× the total tokens** and took **2.07× the median wall time** of direct execution. Each case has one new pair. The historical comparison measures the updated workflow as a whole. The fresh-project fixtures provide no separate estimate for resumed-session context packs, independent reviewers, or production runtime.

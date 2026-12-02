@@ -40,13 +40,13 @@ Return HTTP 409 when an email is already registered and add a regression test.
 Leave the changes uncommitted.
 ```
 
-To pick it up in a fresh session, open the harness again and ask Codex to resume `my-app` from its checkpoint and handoff. For a standalone task, invoke the relevant skill directly, such as `$read-code` to trace a request through an unfamiliar codebase. [How Codex loads project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) · [How Codex loads skills](https://learn.chatgpt.com/docs/build-skills)
+To resume an unfinished task in a fresh session, open the harness and ask Codex to use the checkpoint and any matching handoff for `my-app`. For a standalone task, invoke the relevant skill directly, such as `$read-code` to trace a request through an unfamiliar codebase. [How Codex loads project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) · [How Codex loads skills](https://learn.chatgpt.com/docs/build-skills)
 
 ## Workflow
 
-Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) for small, low-risk tasks that can be completed in one session. You can ask for it with `Use Fast-track for this change.` The agent applies the change, inspects it, and runs the relevant checks without a Designer, separate review round, or handoff. It uses the checkpoint for progress worth keeping and memory for verified lessons useful to later tasks.
+Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) for small, low-risk tasks that can be completed in one session. You can ask for it with `Use Fast-track for this change.` The agent applies the change, inspects it, and runs the relevant checks in one pass. It uses the checkpoint for progress worth keeping and memory for verified lessons useful to later tasks.
 
-The [review gate](.agents/skills/implement-task/SKILL.md#review-gate) sends logic, API, data, security, and changes to two or more files to the full workflow. It allows in-session review for a confirmed one-file typo, Markdown-only edit, or formatting change. User or repository requirements can also require formal review. The gate limits each task to three submitted rounds. The shared workflow tools live in [`scripts/`](scripts/).
+The [review gate](.agents/skills/implement-task/SKILL.md#review-gate) allows Fast-track for low-risk changes to up to three files. For logic or API changes with clear tests, the Coder runs the tests and checks the diff in the same pass. Full Workflow applies to four or more files, schema, architecture, or security changes, or when required by the user or repository. If the second review requests changes, the task stops and the handoff records the decision needed from the user. The shared workflow tools live in [`scripts/`](scripts/).
 
 | Role | Responsibility |
 | --- | --- |
@@ -59,7 +59,7 @@ These roles can run in sequence within one session or be delegated when subagent
 
 ## Project records
 
-Keep records for each target in its own `projects/<project>/` folder. The task workflow initializes the records needed for the chosen mode. You can also create all four from their templates by running this command from the harness root with Python 3.
+Keep records for each target in its own `projects/<project>/` folder. Run this command from the harness root with Python 3 to create the checkpoint, code review, and memory templates.
 
 ```sh
 python scripts/init_project.py my-app
@@ -67,7 +67,20 @@ python scripts/init_project.py my-app
 
 The initializer preserves existing records. Use `--only checkpoint` or repeat `--only` to create just the records you need. The [project templates](.agents/skills/implement-task/templates/) show the record format.
 
-The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--mode fast-track` to check any existing checkpoint, memory, and memory archive.
+Start a session on an existing project with the [context pack](.agents/skills/implement-task/references/project-records.md#start-with-a-context-pack).
+
+```sh
+python scripts/context_pack.py my-app
+python scripts/context_pack.py my-app --max-tokens 800 --keyword invoices
+```
+
+The compact pack includes the open task, short Git status, and up to two memory headings. The expanded pack includes up to five headings, tracked paths in relevant modules, and a blocker from the current task's unfinished handoff. Omitted memory matches are counted so you can look up more entries when needed. By default, the pack uses a budget of 350 for a compact session and 600 when at least four files have changes or the task is blocked, under review, or awaiting changes. Set `--max-tokens 300` for a compact pack or a value such as `800` for an expanded pack. The output uses a conservative UTF-8 byte limit with a hard cap of 1000.
+
+The target comes from `--workspace`, the checkpoint's `Target workspace`, or the installed harness's parent project. Relative checkpoint paths resolve from that file. The pack searches memory using the task ID and title, or the terms passed with repeated `--keyword` flags. Module paths come from changed directories or, on a clean working tree, from tracked paths matching the search terms. In the two-character Git status, a dot marks an unchanged column.
+
+Write `handoff.md` when a session ends with unfinished work. Create it with `python scripts/init_project.py my-app --only handoff` when needed. When a task is done, leave a missing handoff absent and clear an existing handoff for that task. [Session handoff rule](.agents/skills/implement-task/references/project-records.md#session-handoff)
+
+The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--require-handoff` when pausing unfinished work. Add `--mode fast-track` for a completed Fast-track task.
 
 ```sh
 python scripts/verify_records.py my-app

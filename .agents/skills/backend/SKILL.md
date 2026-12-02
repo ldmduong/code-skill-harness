@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Implement or change backend APIs, business rules, persistence, or database migrations. Use for backend changes that need to preserve existing contracts, protect data, or update API documentation and tests.
+description: Use when changing server-side APIs, business logic, persistence, or database migrations.
 ---
 
 # Backend Development Standards

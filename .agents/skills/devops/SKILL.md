@@ -1,6 +1,6 @@
 ---
 name: devops
-description: Work on infrastructure, CI/CD pipelines, containers and orchestration, infrastructure as code, and system observability. Use for infrastructure changes, deployments, or operational incidents on the project's platform.
+description: Use for infrastructure, CI/CD, deployment, container, orchestration, or observability changes and incidents.
 ---
 
 # DevOps Standards

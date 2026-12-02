@@ -6,8 +6,10 @@ import json
 from pathlib import PurePosixPath, PureWindowsPath
 
 
-MAX_ROUNDS = 3
-REQUIRED_KINDS = ("logic", "api", "data", "security")
+MAX_ROUNDS = 2
+MAX_FAST_TRACK_FILES = 3
+REQUIRED_KINDS = ("data", "schema", "architecture", "security")
+SELF_CHECK_KINDS = ("logic", "api")
 LIGHTWEIGHT_KINDS = ("docs", "typo", "format")
 
 
@@ -15,9 +17,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", help="Workspace-relative paths changed by the task")
     parser.add_argument(
-        "--kind", choices=REQUIRED_KINDS + LIGHTWEIGHT_KINDS, action="append", default=[],
+        "--kind", choices=REQUIRED_KINDS + SELF_CHECK_KINDS + LIGHTWEIGHT_KINDS,
+        action="append", default=[],
         help="Change category confirmed by inspection. Repeat when more than one applies.",
     )
+    parser.add_argument("--self-check", action="store_true", help="The task has clear automated checks")
     parser.add_argument("--require-review", action="store_true", help="Require a formal review")
     parser.add_argument(
         "--submitted-rounds", type=int, default=0, help="Rounds already submitted for this task",
@@ -35,18 +39,22 @@ def main() -> int:
 
     kinds = set(args.kind)
     reasons = [kind for kind in REQUIRED_KINDS if kind in kinds]
-    if len(paths) >= 2:
+    if len(paths) > MAX_FAST_TRACK_FILES:
         reasons.append("multiple_files")
     if args.require_review or args.submitted_rounds:
         reasons.append("formal_review_required")
 
-    confirmed_lightweight = bool(kinds) and kinds <= set(LIGHTWEIGHT_KINDS)
-    if "docs" in kinds:
-        confirmed_lightweight = confirmed_lightweight and all(
-            path.suffix.lower() == ".md" for path in paths
-        )
-    if paths and not reasons and not confirmed_lightweight:
-        reasons.append("change_not_confirmed_cosmetic")
+    if not reasons:
+        if not paths:
+            reasons.append("unknown_scope")
+        elif not kinds:
+            reasons.append("unclassified_change")
+        elif kinds.intersection(SELF_CHECK_KINDS) and not args.self_check:
+            reasons.append("self_check_required")
+        elif kinds <= set(LIGHTWEIGHT_KINDS) and "docs" in kinds and any(
+            path.suffix.lower() != ".md" for path in paths
+        ):
+            reasons.append("change_not_confirmed_cosmetic")
 
     if reasons and args.submitted_rounds >= MAX_ROUNDS:
         decision = "blocked"

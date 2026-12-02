@@ -1,6 +1,6 @@
 ---
 name: system-design
-description: Design or evaluate software architecture across components. Use to decide system boundaries, data flow, interfaces, reliability, scaling, or how to evolve an existing system safely.
+description: Use when choosing or evaluating software architecture, component boundaries, data flows, scaling, or reliability trade-offs.
 ---
 
 # System Design

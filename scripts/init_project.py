@@ -8,7 +8,8 @@ import re
 
 HARNESS_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_DIR = HARNESS_ROOT / ".agents" / "skills" / "implement-task" / "templates"
-RECORDS = ("checkpoint", "handoff", "code-review", "memory")
+DEFAULT_RECORDS = ("checkpoint", "code-review", "memory")
+RECORDS = (*DEFAULT_RECORDS, "handoff")
 
 
 def project_directory(slug: str) -> Path:
@@ -36,7 +37,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         project_dir = project_directory(args.project)
-        names = dict.fromkeys(args.only or RECORDS)
+        names = dict.fromkeys(args.only or DEFAULT_RECORDS)
         templates = {
             f"{name}.md": (TEMPLATES_DIR / f"{name}.md").read_bytes()
             for name in names

@@ -1,35 +1,39 @@
 ---
 name: implement-task
-description: Implement and verify one project task. Use a lightweight Fast-track path for small, low-risk work and the full workflow for design, formal review, or work across sessions. Use when asked to implement a task, pick up the next task, resume a project, or address review findings.
+description: Use when asked to implement a project task, pick the next task, resume work, or address recorded review findings.
 ---
 
 # Implement a Task
 
 Handle one task and apply the review gate before initializing project records. Open only the workflow selected below.
 
+For an existing project, run the [context pack](references/project-records.md#start-with-a-context-pack) once at session start. Use the current request and confirm any record details needed before acting.
+
 ## Review gate
 
-Run [`scripts/review_gate.py`](../../../scripts/review_gate.py) from the harness root with Python, the task's affected workspace-relative file paths, and a `--kind` for each applicable category. Use `logic`, `api`, `data`, or `security` for changes to behavior, interfaces, data models or formats, or security controls. Classify the change from the code and diff. Use `docs` for Markdown documentation, `typo` for wording corrections, or `format` for formatting only when the change has no effect on behavior, interfaces, data, or security. Include added and removed files. Exclude unrelated changes and harness bookkeeping in the target project's records.
+Run [`scripts/review_gate.py`](../../../scripts/review_gate.py) from the harness root with Python, the task's affected workspace-relative paths, and a `--kind` for each applicable category. Include added and removed files. Exclude unrelated changes and harness project records. Use `logic` for behavior and `api` for interface changes. Use `schema` (or the existing `data` category) for changes to data models or persisted formats, `architecture` for structural design changes, and `security` for changes to security controls. Use `docs`, `typo`, or `format` for changes limited to Markdown documentation, wording, or formatting.
+
+Pass `--self-check` for a low-risk logic or API change when automated checks cover its acceptance criteria. Use the planned checks before editing and their passing results for the final gate.
 
 ```sh
-python scripts/review_gate.py --kind docs README.md
+python scripts/review_gate.py --kind api --self-check app.py test_app.py
 ```
 
-- `review` selects the full workflow and triggers the Reviewer after implementation and checks. Logic, API, data, security, and changes to two or more distinct files always require review, including a documentation-only change across multiple files. An unclassified change requires review. Use `--require-review` when the full workflow or formal review is required by the user, repository, or task state.
-- `lightweight` allows Fast-track when its other conditions are met. Inspect the final change and run the appropriate checks in-session.
-- `blocked` means the task has reached the limit of three submitted rounds. Record the stop reason and use the full workflow's handoff.
+- `review` selects Full Workflow for four or more distinct files, schema, architecture, or security changes, unknown scope, unclassified changes, or logic/API work without a confirmed self-check. Use `--require-review` when the user, repository, or task state requires Full Workflow or formal review.
+- `lightweight` allows Fast-track for up to three files when its other conditions are met.
+- `blocked` means both review rounds have been submitted and a new submission would exceed the limit. Stop and record the decision needed from the user in `handoff.md`.
 
 Run the gate on the expected scope before edits. If an implementation's affected files are still unknown, require review until the scope can be classified. Recheck when the scope changes and before closing a Fast-track task, using the actual changed files and categories. When review becomes required, switch to the full workflow and follow its candidate evidence rules.
 
 ## Fast-track
 
-Use Fast-track for a small, low-risk task with clear acceptance criteria that can be completed in one session, including when the user asks for this mode. Use the full workflow when requested or when the task involves architecture decisions, sensitive changes such as access control or irreversible migrations, work across sessions, or a required or pending formal review. Follow any applicable repository requirements.
+Use Fast-track by default when the gate allows it and the task is low-risk, has clear acceptance criteria, and fits in one session. Use Full Workflow when the work needs to span sessions or the user or repository requires it.
 
-1. Confirm the target, read its instructions and the affected code, and use the acceptance criteria from the request or applicable plan. Consult the matching checkpoint or relevant memory entries when they can affect the work.
-2. Implement directly. Inspect the final changes and run the relevant checks in the same session. Complete the task only when it meets its criteria and the required checks pass. Report the actual results and gaps.
-3. Skip the Designer, separate review round and snapshot, and `handoff.md`. Use `checkpoint.md` if the task is already tracked or a lasting record of the change and checks is useful. Use `memory.md` only for a verified observation that can guide future tasks. If you write project records, use the [project records guide](references/project-records.md) and verify with `--mode fast-track` before closing. A self-contained task can finish with its results in chat.
+1. Confirm the target, read its instructions and the affected code, and use the acceptance criteria from the request or applicable plan. Follow the context pack to relevant checkpoint details or memory entries when they can affect the work.
+2. The Coder makes the change, runs the relevant tests, and checks the final diff against the acceptance criteria in the same pass. Complete the task only when the criteria and required checks pass. Report the actual results and gaps.
+3. Skip the Designer and separate review round and snapshot. A self-contained task can finish with its results in chat. Use `checkpoint.md` if the task is already tracked or a lasting record of the change and checks is useful. Use `memory.md` only for a verified observation that can guide future tasks. When closing a resumed task or writing records, follow the [session handoff rule](references/project-records.md#session-handoff) and run the record verifier with `--mode fast-track`.
 
-If scope grows, a required check stays blocked, or the task needs a later session, switch to the full workflow. Carry forward the changes and test evidence. If a formal review needs a baseline, use a verifiable starting revision or saved state and record any missing evidence.
+If the gate requires review, a required check stays blocked, or the task needs a later session, switch to Full Workflow. Carry forward the changes and test evidence. If the review needs a baseline, use a verifiable starting revision or saved state and record any missing evidence.
 
 ## Full workflow
 

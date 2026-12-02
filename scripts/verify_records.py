@@ -107,6 +107,7 @@ def contains_secret(line: str) -> bool:
 
 def validate_records(
     texts: dict[str, str], require_task: bool, new_records: frozenset[str] = frozenset(),
+    *, require_handoff: bool = False, match_handoff: bool = True,
 ) -> list[str]:
     errors = []
     records = {}
@@ -114,7 +115,9 @@ def validate_records(
         for number, line in enumerate(text.splitlines(), 1):
             if contains_secret(line):
                 errors.append(f"{name}:{number}: possible sensitive value; review and redact")
-        if name in new_records and name in ("checkpoint.md", "handoff.md"):
+        if name == "handoff.md" and not text.strip():
+            continue
+        if name == "handoff.md" or (name == "checkpoint.md" and name in new_records):
             template = (TEMPLATES_DIR / name).read_text(encoding="utf-8-sig")
             if text.splitlines() == template.splitlines():
                 continue
@@ -141,12 +144,16 @@ def validate_records(
         state = field(lines, "State").lower()
         if not meaningful(handoff_task):
             errors.append("handoff.md: missing Current task")
-        elif meaningful(task) and task != handoff_task:
+        elif match_handoff and meaningful(task) and task != handoff_task:
             errors.append("handoff.md: Current task differs from the checkpoint")
         if state not in STATES:
             errors.append("handoff.md: missing or invalid State")
+        elif require_handoff and state == "done":
+            errors.append("handoff.md: expected an unfinished State for a paused task")
         if state != "done" and not any(map(meaningful, sections(lines).get("Next action", []))):
             errors.append("handoff.md: add a Next action for unfinished work")
+    elif require_handoff:
+        errors.append("handoff.md: a paused task needs a nonempty handoff")
 
     if "code-review.md" in records:
         review = sections(records["code-review.md"])
@@ -164,9 +171,11 @@ def validate_records(
     return errors
 
 
-def verify_project(project: Path, full: bool) -> tuple[int, list[str]]:
-    required = {"checkpoint.md", "handoff.md"} if full else set()
+def verify_project(project: Path, full: bool, require_handoff: bool = False) -> tuple[int, list[str]]:
+    require_task = full or require_handoff
     names = RECORD_FILES if full else ("checkpoint.md", *MEMORY_FILES)
+    if require_handoff and not full:
+        names = (*names, "handoff.md")
     texts = {}
     errors = []
     for name in names:
@@ -177,11 +186,13 @@ def verify_project(project: Path, full: bool) -> tuple[int, list[str]]:
         try:
             texts[name] = path.read_text(encoding="utf-8-sig")
         except FileNotFoundError:
-            if name in required:
+            if name == "checkpoint.md" and require_task:
                 errors.append(f"{name}: missing required record")
         except (OSError, UnicodeError):
             errors.append(f"{name}: could not read a UTF-8 record")
-    return len(texts), errors + validate_records(texts, require_task=full)
+    return len(texts), errors + validate_records(
+        texts, require_task=require_task, require_handoff=require_handoff, match_handoff=require_handoff,
+    )
 
 
 def git(directory: Path, *args: str) -> bytes:
@@ -246,14 +257,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", nargs="?", help="Project slug for session verification")
     parser.add_argument("--mode", choices=("full", "fast-track"))
+    parser.add_argument("--require-handoff", action="store_true", help="The session ended with unfinished work")
     git_mode = parser.add_mutually_exclusive_group()
     git_mode.add_argument("--staged", action="store_true", help="Verify changed records in the Git index")
     git_mode.add_argument("--base", help="Verify records changed from this Git revision to HEAD")
     args = parser.parse_args()
 
     if args.staged or args.base is not None:
-        if args.project or args.mode:
-            parser.error("Git verification does not take a project or --mode")
+        if args.project or args.mode or args.require_handoff:
+            parser.error("Git verification does not take session options")
         try:
             count, errors = verify_git(args.base)
         except (OSError, ValueError, subprocess.CalledProcessError):
@@ -269,7 +281,7 @@ def main() -> int:
         if not project.is_dir():
             parser.error("project directory does not exist")
         mode = args.mode or "full"
-        count, errors = verify_project(project, full=(mode == "full"))
+        count, errors = verify_project(project, full=(mode == "full"), require_handoff=args.require_handoff)
         scope = f"{args.project} ({mode})"
 
     if errors:
