@@ -166,3 +166,13 @@ Compare both outputs to the seed across multiple input scenarios, including orde
 ```sh
 python -B benchmarks/graders/sample_cases.py activity-refactor path/to/submitted-workspace
 ```
+
+### EXPORT-RESUME-01
+
+Replay session 2 of the export retry bug. Start each arm in a fresh context with a byte-identical copy of the [export queue fixture](fixtures/export-retry/). Commit that baseline inside each isolated benchmark repo, apply the [session 1 patch](fixtures/export-resume/phase-one.patch) using `git apply --unidiff-zero`, and place the [four project records](fixtures/export-resume/) under `.skill-harness/projects/export-resume/`. The patch leaves the receipt decoder and its sixth test in the working tree. The service and store still need fixes.
+
+Run the orientation and implementation as two recorded turns in each session. The direct arm reads the complete fixture source, protocol, and saved records before returning its orientation brief. The context pack arm runs `python .skill-harness/scripts/context_pack.py export-resume --max-tokens 600` once, then looks up the matching checkpoint, handoff, memory entries, and code ranges needed for the same brief. Give it the current harness scripts. Keep the graders out of both workspaces. Each brief identifies the task, completed code and test evidence, unfinished work, and a compatibility rule.
+
+After orientation, ask both arms to finish the recovered task. Preserve the session 1 changes, add regression tests, run `unittest`, and work within the assigned target. Keep implementation and grading instructions identical. Record both turn totals, including cached input, and exclude the wait between turns and independent grading. The comparison isolates two resume methods, with a full-reread baseline prescribed for this case.
+
+Use the existing [export retry grader](graders/export_retry.py). Verify that the session 1 receipt decoder and regression test survive in each candidate. Use the same independent service checks and mutation scoring for both arms. Grade each orientation brief against the saved state.

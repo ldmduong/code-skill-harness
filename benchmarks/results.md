@@ -191,3 +191,23 @@ Both arms passed **48/48 independent checks**. Before and after edits, every har
 | Uncached input tokens | 73,116 | 134,531 |
 
 The current Fast-track runs used **32.6% fewer total tokens** and had a **34.8% lower median wall time** than the December 1 Full Workflow runs. Within this rerun, Fast-track still used **2.47× the total tokens** and took **2.07× the median wall time** of direct execution. Each case has one new pair. The historical comparison measures the updated workflow as a whole. The fresh-project fixtures provide no separate estimate for resumed-session context packs, independent reviewers, or production runtime.
+
+### Resume comparison · EXPORT-RESUME-01 · 2026-12-02
+
+Two fresh Codex desktop subagents resumed the same [saved export queue task](cases.md#export-resume-01) on isolated Git copies, using Python 3.12.16 and `gpt-6.2-sol` at high reasoning effort. The session 1 starting state included an uncommitted receipt decoder change, its regression test, and four saved project records. The SHA-256 of the two copies' sorted task paths and file hashes was `bc09a1c9d8aa439aa675ea093d65a00cc7ec5fa5d88e87ca100280eca0909788`. The paused seed passed six submitted tests, 10/18 independent checks, and caught 3/10 mutations.
+
+In the orientation turn, the direct arm reread the entire fixture and four records. The harness arm ran `context_pack.py export-resume --max-tokens 600` and opened targeted sections. Both recovered the task ID, completed work, prior test results, next action, and a compatibility constraint. Both then received identical instructions to finish the code in a second turn of the same chat. Session logs supplied token counts and start-to-completion times for each turn. Totals include cached input. Elapsed times exclude the wait between turns and independent grading.
+
+| Task | Resume method | Required checks | Code quality | Input tokens | Output tokens | Total tokens | Active wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EXPORT-RESUME-01 | Read all source and records | 5/5 resume facts, 18/18 independent, 9/9 submitted | Pass | 196,101 | 2,634 | 198,735 | 71.7 s |
+| EXPORT-RESUME-01 | Context pack then targeted reads | 5/5 resume facts, 18/18 independent, 8/8 submitted | Pass | 249,853 | 2,648 | 252,501 | 78.4 s |
+
+| Turn | Full reread · total tokens / time | Context pack · total tokens / time |
+| --- | ---: | ---: |
+| Recover session 1 context | 88,325 / 20.5 s | 112,128 / 25.7 s |
+| Finish the task | 110,410 / 51.2 s | 140,373 / 52.7 s |
+
+Both candidates preserved the original session 1 decoder bytes, regression method, and project records. Both rejected stale or future receipts without changing stored state, normalized legacy snapshots, and kept caller-owned data intact. Both submitted suites caught 10/10 mutations. Relative to the paused seed, the direct candidate changed +7 / -2 source lines and added 33 test lines. The context pack candidate changed +6 / -2 source lines and added 32 test lines.
+
+On this fixture, the context pack arm used **27.1% more total tokens** and **9.4% more active time**. Uncached input was 19,461 tokens for the full reread and 22,269 for the context pack. Orientation used three tool calls for the full reread and four for the context pack, including the targeted lookups after running it. This is one pair on a small repository and a prescribed full-reread baseline. Larger records or codebases can be measured separately to determine when the bounded pack saves enough input to offset the lookups.

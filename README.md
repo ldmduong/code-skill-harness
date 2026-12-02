@@ -80,7 +80,7 @@ The target comes from `--workspace`, the checkpoint's `Target workspace`, or the
 
 Write `handoff.md` when a session ends with unfinished work. Create it with `python scripts/init_project.py my-app --only handoff` when needed. When a task is done, leave a missing handoff absent and clear an existing handoff for that task. [Session handoff rule](.agents/skills/implement-task/references/project-records.md#session-handoff)
 
-The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--require-handoff` when pausing unfinished work. Add `--mode fast-track` for a completed Fast-track task.
+The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--require-handoff` when pausing unfinished work. Add `--mode fast-track` when verifying records edited during Fast-track.
 
 ```sh
 python scripts/verify_records.py my-app

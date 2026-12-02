@@ -278,11 +278,14 @@ def main() -> int:
             project = project_directory(args.project)
         except (ValueError, OSError, RuntimeError) as error:
             parser.error(str(error))
-        if not project.is_dir():
-            parser.error("project directory does not exist")
         mode = args.mode or "full"
+        if (mode == "full" or args.require_handoff) and not project.is_dir():
+            parser.error("project directory does not exist")
         count, errors = verify_project(project, full=(mode == "full"), require_handoff=args.require_handoff)
         scope = f"{args.project} ({mode})"
+        if not count and not errors:
+            print(f"No records to verify for {scope}.")
+            return 0
 
     if errors:
         print("\n".join(errors), file=sys.stderr)

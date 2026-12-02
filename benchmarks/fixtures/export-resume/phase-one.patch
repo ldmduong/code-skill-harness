@@ -1,0 +1,23 @@
+--- a/receipt.py
++++ b/receipt.py
+@@ -8,0 +9 @@
++    attempt: int | None = None
+@@ -14,0 +16 @@
++    attempt = payload.get("attempt")
+@@ -19 +21,3 @@
+-    return Receipt(job_id, ok, output if ok else None)
++    if "attempt" in payload and (type(attempt) is not int or attempt < 1):
++        return None
++    return Receipt(job_id, ok, output if ok else None, attempt)
+--- a/test_dispatch.py
++++ b/test_dispatch.py
+@@ -37,0 +38,9 @@
++
++    def test_invalid_explicit_attempts_are_rejected(self):
++        dispatch = self.service.start("report")
++        before = self.service.snapshot()
++        for attempt in (None, False, True, 0, -1, "1"):
++            with self.subTest(attempt=attempt):
++                payload = {**dispatch, "ok": True, "output": "wrong.pdf", "attempt": attempt}
++                self.assertFalse(self.service.receive(payload))
++                self.assertEqual(self.service.snapshot(), before)
