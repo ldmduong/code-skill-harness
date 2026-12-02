@@ -10,6 +10,8 @@ Use `--max-tokens 800` for a resumed task. Use `--workspace <path>` when the use
 
 An expanded pack shows the completed work and next action from the matching unfinished handoff when present. It can inline the tracked diff against `HEAD` and focused source ranges when they total fewer than 120 lines. List each tracked file under `## Hot files` as a bullet with a backticked path and an optional range such as `L20-L35`. The output labels excerpts and uses paths when inline code exceeds its budget. Consult the source only for details missing from the pack.
 
+Both pack sizes can show the open task's `Test command` from the checkpoint. If the full command does not fit, look it up in the checkpoint. Confirm that the command applies to the current workspace before rerunning it.
+
 | File | Purpose | Who updates it |
 | --- | --- | --- |
 | Optional `plan.md` or linked plan | Tasks, dependencies, and acceptance criteria | The plan owner. This skill may update an existing status cell in the harness's local plan. |
@@ -26,7 +28,7 @@ For a new project in the full workflow, run [`scripts/init_project.py`](../../..
 
 Find the task ID or heading with `rg -n` and read the matching row or section. Apply a targeted patch and inspect the resulting diff or changed block before verifying the records.
 
-- In `checkpoint.md`, update the current task fields, its status row, or its log entry as needed. Update the acceptance criteria when they change or you select a new task. Keep earlier task history.
+- In `checkpoint.md`, update the current task fields, its status row, or its log entry as needed. Record the single-line `Test command` you ran from the target workspace and keep its result in the task log. Clear or replace that command when selecting another task. Update the acceptance criteria when they change or you select a new task. Keep earlier task history.
 - In `memory.md`, search for a matching heading and update that entry in place. Append a new entry at the end only for a verified observation that can guide future work. Use `## <Decision, Discovery, or Pitfall> | <Searchable topic>` and record the takeaway, applicable repository and conditions, and evidence. Mark an outdated entry with `[superseded]` after confirming it no longer applies. Keep progress in the checkpoint and omit secrets, raw logs, and unverified conclusions from memory.
 
 After updating project memory, run [`scripts/prune_memory.py`](../../../../scripts/prune_memory.py) with the project slug before running the record verifier. It moves explicitly superseded entries to `memory-archive.md` when `memory.md` exceeds 200 lines. Keep active entries in `memory.md` and consult the archive only when historical context is relevant. If memory remains above the threshold, use current evidence to identify superseded entries. Retain observations that still apply.

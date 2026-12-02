@@ -3,6 +3,7 @@
 - **Target workspace:**
 - **Plan source (if applicable):**
 - **Current task:**
+- **Test command:**
 - **Updated:**
 
 ## Acceptance criteria

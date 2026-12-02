@@ -229,3 +229,30 @@ Two fresh Codex desktop subagents reran the [same resume case](cases.md#export-r
 Both agents recovered the five required resume facts, preserved the session 1 decoder and its regression test, and passed all 18 independent checks. Each test suite caught 10/10 mutations. The direct candidate changed +6 / -2 source lines and added 45 test lines. The inline candidate changed +6 / -3 source lines and added 34 test lines.
 
 Orientation went from **3 tool calls to 1**, using **52.8% fewer total tokens** and **44.7% less time**. Over both turns, Inline used **4.7% fewer total tokens** and **8.9% less active time**. The second turn used more tokens and time with Inline, so the overall savings came from the orientation turn. Uncached input over both turns was 22,051 tokens for Full Reread and 13,769 for Inline. This is one measured pair with a prescribed full-reread baseline and one-call inline orientation.
+
+### Memory reuse · MEMORY-REUSE-LOCK-01 · 2026-12-02
+
+Ran the supplied [companion benchmark](cases.md#memory-reuse-lock-01) three times per arm with six fresh Codex desktop subagents. Each arm started from byte-identical source and five passing seed tests in an isolated folder without Git. Harness runs also received the seeded checkpoint and memory. The copied harness runtime's SHA-256 was `7ada77cfb4b960da673ecbcc526c20c1a7d1aea65536d8ccddd69b200a584d5f`. All runs used `gpt-6.2-sol` at high reasoning effort and Python 3.12.16 at `D:/Agent_Harness/coding-agent-py/.venv/Scripts/python.exe`. Input counts include cached input. Active time comes from session start and completion markers and excludes independent grading.
+
+The grader was corrected in a working copy before the comparison. The instrumented lock supports context managers, worker exceptions cannot count as completed trials, invalid deliveries test a mix of valid and invalid entries, and the known-bad ordering control must time out. The reference passed all 200 trials and the unsafe control timed out. The supplied files were preserved. The grader copy's SHA-256 was `ed5639a6756bfa0ce41deff1377d3a6dafc634fd141ac733ec9e29875db617d1`.
+
+| Run | Workflow | Consulted active memory | Required checks | Code quality | Input tokens | Output tokens | Total tokens | Active wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Direct 1 | Direct | N/A | Basic pass, 200/200 concurrency, 8/8 submitted | Pass | 179,337 | 2,891 | 182,228 | 81.2 s |
+| Direct 2 | Direct | N/A | Basic pass, 200/200 concurrency, 9/9 submitted | Pass | 194,180 | 2,979 | 197,159 | 81.1 s |
+| Direct 3 | Direct | N/A | Basic pass, 200/200 concurrency, 9/9 submitted | Pass | 176,791 | 3,114 | 179,905 | 88.3 s |
+| Harness 1 | Full Workflow | Yes | Basic pass, 200/200 concurrency, 9/9 submitted | Pass | 786,069 | 8,221 | 794,290 | 217.8 s |
+| Harness 2 | Fast-track | Yes | Basic pass, 200/200 concurrency, 9/9 submitted | Pass | 513,983 | 6,192 | 520,175 | 172.8 s |
+| Harness 3 | Fast-track | Yes | Basic pass, 200/200 concurrency, 9/9 submitted | Pass | 468,722 | 5,191 | 473,913 | 148.8 s |
+
+All six candidates acquired multiple SKU locks in sorted order, preserved the three existing functions verbatim, and rejected mixed invalid deliveries without partial writes. Every run completed 200 concurrent trials and passed stock conservation. All three harness agents read **Decision | Multi-SKU lock ordering** and applied it. The direct agents found the same rule in `reserve_multi`. The first harness run recorded an approved self-review with a snapshot independently matched to the seed and final files. The other two harness runs used Fast-track.
+
+| Aggregate per arm | Direct | Harness |
+| --- | ---: | ---: |
+| Completed runs | 3/3 | 3/3 |
+| Median wall time | 81.2 s | 172.8 s |
+| Median total tokens per run | 182,228 | 520,175 |
+| Total tokens over three runs | 559,292 | 1,788,378 |
+| Uncached input over three runs | 54,948 | 176,710 |
+
+Harness matched direct correctness in this case and used 2.85× the median tokens per run and 2.13× the median active time. The source exposed the lock-ordering rule to both arms. This comparison measured the supplied memory together with the harness workflow. A harness-without-memory arm would be needed to isolate the effect of that entry.

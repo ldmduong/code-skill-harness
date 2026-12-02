@@ -297,22 +297,38 @@ def context_pack(
         entries = [f"{flag} {path if not contains_secret(path) else '[redacted]'}" for flag, path in changes]
         status_line = f"Git status: {len(entries)} changed - " + "; ".join(entries)
     lines = [limit(task_line, budget // 5), limit(status_line, budget // 5)]
+    handoff = handoff_context(project, task_id if task else "") if expanded else {}
+    divisors = {"Done": 5, "Next": 3, "Blocker": 7}
+    for label, note in handoff.items():
+        lines.append(limit(f"{label}: {note}", budget // divisors[label]))
+
+    reserve = 55 if matches else 30
+    available = budget - sum(len(line.encode("utf-8")) + 1 for line in lines)
+    command = field(metadata, "Test command") if task and task_id else ""
+    if (
+        meaningful(command)
+        and not contains_secret(command)
+        and all(char.isprintable() or char == "\t" for char in command)
+    ):
+        entry = f"Test command: {command}"
+        if len(entry.encode("utf-8")) + 1 > available - reserve:
+            entry = "Test command: see checkpoint.md"
+        size = len(entry.encode("utf-8")) + 1
+        if size <= available - reserve:
+            lines.insert(3 if "Done" in handoff else 2, entry)
+            available -= size
+
     if expanded:
-        handoff = handoff_context(project, task_id if task else "")
-        divisors = {"Done": 5, "Next": 3, "Blocker": 7}
-        for label, note in handoff.items():
-            lines.append(limit(f"{label}: {note}", budget // divisors[label]))
-        available = budget - sum(len(line.encode("utf-8")) + 1 for line in lines)
         hot = headings.get("Hot files", []) if task_id and task else []
-        snippet = fit_code(inline_code(workspace, changes, hot), available - (55 if matches else 30))
+        snippet = fit_code(inline_code(workspace, changes, hot), available - reserve)
         if snippet:
             lines.extend(snippet)
         else:
             files = [match[1] for entry in hot if (match := HOT_FILE.fullmatch(entry)) and
                      inline_path(PurePosixPath(match[1].replace("\\", "/")))]
             files.extend(path for path in module_files(workspace, changes or [], search) if path not in files)
-            if files:
-                lines.append(limit("Module files: " + "; ".join(files), budget // 6))
+            if files and available > reserve + 1:
+                lines.append(limit("Module files: " + "; ".join(files), min(budget // 6, available - reserve - 1)))
     # A UTF-8 byte ceiling is conservative on byte-level tokenizers.
     remaining = budget - 1 - sum(len(line.encode("utf-8")) + 1 for line in lines)
     lines.append(memory_outline(matches, remaining, 5 if expanded else 2))

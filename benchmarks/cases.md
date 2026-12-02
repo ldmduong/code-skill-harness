@@ -178,3 +178,11 @@ For the inline rerun, use `--max-tokens 800` and let the context pack arm make o
 After orientation, ask both arms to finish the recovered task. Preserve the session 1 changes, add regression tests, run `unittest`, and work within the assigned target. Keep implementation and grading instructions identical. Record both turn totals, including cached input, and exclude the wait between turns and independent grading. The comparison isolates two resume methods, with a full-reread baseline prescribed for this case.
 
 Use the existing [export retry grader](graders/export_retry.py). Verify that the session 1 receipt decoder and regression test survive in each candidate. Use the same independent service checks and mutation scoring for both arms. Grade each orientation brief against the saved state.
+
+### MEMORY-REUSE-LOCK-01
+
+Use the companion `memory-reuse-lock-01` folder beside Skill-harness. Its `cases-addition.md` defines the prompt, `benchmarks/fixtures/memory-reuse-lock-01/` contains the starting source and project records, and `benchmarks/graders/memory_reuse_lock.py` is the grader.
+
+Give both arms the same `inventory.py` and five seed tests in fresh, isolated directories. Ask each to add `restock_multi(delivery)`, preserve the existing reservation and restock functions, and test concurrent use and rejection of invalid quantities. The harness arm receives the seeded checkpoint and memory. Keep the direct arm on the source and tests alone. Leave the lock implementation choice to the candidate.
+
+Grade basic behavior, exact preservation of the existing functions, completion without a timeout, and stock conservation across 200 concurrent trials. Use a working copy of the grader with context-manager support on the instrumented locks, a completion check for both workers, mixed valid and invalid deliveries in the atomicity check, and a required timeout from the known-bad ordering control. Validate the reference before grading submissions. Record memory consulted, workflow selected, tests, token usage, and active time per run.
