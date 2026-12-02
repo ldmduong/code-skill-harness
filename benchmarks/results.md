@@ -211,3 +211,21 @@ In the orientation turn, the direct arm reread the entire fixture and four recor
 Both candidates preserved the original session 1 decoder bytes, regression method, and project records. Both rejected stale or future receipts without changing stored state, normalized legacy snapshots, and kept caller-owned data intact. Both submitted suites caught 10/10 mutations. Relative to the paused seed, the direct candidate changed +7 / -2 source lines and added 33 test lines. The context pack candidate changed +6 / -2 source lines and added 32 test lines.
 
 On this fixture, the context pack arm used **27.1% more total tokens** and **9.4% more active time**. Uncached input was 19,461 tokens for the full reread and 22,269 for the context pack. Orientation used three tool calls for the full reread and four for the context pack, including the targeted lookups after running it. This is one pair on a small repository and a prescribed full-reread baseline. Larger records or codebases can be measured separately to determine when the bounded pack saves enough input to offset the lookups.
+
+### Inline context-pack rerun · EXPORT-RESUME-01 · 2026-12-02
+
+Two fresh Codex desktop subagents reran the [same resume case](cases.md#export-resume-01) using Python 3.12.16 and `gpt-6.2-sol` at high reasoning effort. Both received the same paused seed as the earlier comparison. Full Reread could batch its source and record reads. The inline arm could use only one orientation tool call, `context_pack.py export-resume --max-tokens 800`. The script's SHA-256 was `c85ff20a18fa82a309315276a02368c7479b6b303db9f78e49c03916c3382879`. Its 797-byte output supplied the completed work, prior test outcome, next action, and a diff excerpt. It omitted the exact session 1 test command. Both arms then received identical implementation instructions and could inspect the code as needed. Logged active time excludes the wait between turns and independent grading.
+
+| Task | Resume method | Required checks | Code quality | Input tokens | Output tokens | Total tokens | Active wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EXPORT-RESUME-01 | Full reread | 5/5 resume facts, 18/18 independent, 8/8 submitted | Pass | 201,251 | 2,498 | 203,749 | 70.1 s |
+| EXPORT-RESUME-01 | Inline context pack | 5/5 resume facts, 18/18 independent, 8/8 submitted | Pass | 191,945 | 2,267 | 194,212 | 63.8 s |
+
+| Turn | Full Reread · total tokens / time | Inline pack · total tokens / time |
+| --- | ---: | ---: |
+| Recover session 1 context | 90,463 / 21.8 s | 42,657 / 12.0 s |
+| Finish the task | 113,286 / 48.3 s | 151,555 / 51.8 s |
+
+Both agents recovered the five required resume facts, preserved the session 1 decoder and its regression test, and passed all 18 independent checks. Each test suite caught 10/10 mutations. The direct candidate changed +6 / -2 source lines and added 45 test lines. The inline candidate changed +6 / -3 source lines and added 34 test lines.
+
+Orientation went from **3 tool calls to 1**, using **52.8% fewer total tokens** and **44.7% less time**. Over both turns, Inline used **4.7% fewer total tokens** and **8.9% less active time**. The second turn used more tokens and time with Inline, so the overall savings came from the orientation turn. Uncached input over both turns was 22,051 tokens for Full Reread and 13,769 for Inline. This is one measured pair with a prescribed full-reread baseline and one-call inline orientation.

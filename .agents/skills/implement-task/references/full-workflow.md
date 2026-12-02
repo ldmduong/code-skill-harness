@@ -38,7 +38,7 @@ Record any time, token, or tool-call limits supplied for the run. Use observed u
 
 ### 1. Load context
 
-Start with the current request and the [context pack](project-records.md#start-with-a-context-pack). On resume, confirm the task state and acceptance criteria in the checkpoint. Consult the applicable plan, matching review entries, and the [handoff for the unfinished task](project-records.md#session-handoff) as needed. Confirm the task, target workspace, and current code before acting. Use the latest request and observed workspace state to resolve conflicts. Record material disagreements in the checkpoint.
+Start with the current request and the [context pack](project-records.md#start-with-a-context-pack). On resume, open the matching checkpoint, handoff, plan, or review entries for task details the pack does not supply. Confirm the task, target workspace, and current code before acting. Use the latest request and observed workspace state to resolve conflicts. Record material disagreements in the checkpoint.
 
 ### 2. Select one task
 

@@ -173,6 +173,8 @@ Replay session 2 of the export retry bug. Start each arm in a fresh context with
 
 Run the orientation and implementation as two recorded turns in each session. The direct arm reads the complete fixture source, protocol, and saved records before returning its orientation brief. The context pack arm runs `python .skill-harness/scripts/context_pack.py export-resume --max-tokens 600` once, then looks up the matching checkpoint, handoff, memory entries, and code ranges needed for the same brief. Give it the current harness scripts. Keep the graders out of both workspaces. Each brief identifies the task, completed code and test evidence, unfinished work, and a compatibility rule.
 
+For the inline rerun, use `--max-tokens 800` and let the context pack arm make only that one orientation tool call. Record any facts it cannot recover from the pack. Keep the full-reread arm and the implementation turn the same.
+
 After orientation, ask both arms to finish the recovered task. Preserve the session 1 changes, add regression tests, run `unittest`, and work within the assigned target. Keep implementation and grading instructions identical. Record both turn totals, including cached input, and exclude the wait between turns and independent grading. The comparison isolates two resume methods, with a full-reread baseline prescribed for this case.
 
 Use the existing [export retry grader](graders/export_retry.py). Verify that the session 1 receipt decoder and regression test survive in each candidate. Use the same independent service checks and mutation scoring for both arms. Grade each orientation brief against the saved state.

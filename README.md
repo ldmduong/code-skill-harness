@@ -78,6 +78,8 @@ The compact pack includes the open task, short Git status, and up to two memory 
 
 The target comes from `--workspace`, the checkpoint's `Target workspace`, or the installed harness's parent project. Relative checkpoint paths resolve from that file. The pack searches memory using the task ID and title, or the terms passed with repeated `--keyword` flags. Module paths come from changed directories or, on a clean working tree, from tracked paths matching the search terms. In the two-character Git status, a dot marks an unchanged column.
 
+The expanded pack includes the matching handoff's completed work and next action when available. It can inline a tracked diff and checkpoint hot-file ranges when the combined source and diff have fewer than 120 lines and fit the budget. In the checkpoint, list each path under `## Hot files`. Add a range such as `L20-L35` after its backticked path for a large file. The pack marks partial excerpts and falls back to file paths for larger changes.
+
 Write `handoff.md` when a session ends with unfinished work. Create it with `python scripts/init_project.py my-app --only handoff` when needed. When a task is done, leave a missing handoff absent and clear an existing handoff for that task. [Session handoff rule](.agents/skills/implement-task/references/project-records.md#session-handoff)
 
 The task workflow runs the verifier after the final record edits. It reports missing fields and possible secrets with locations and omits detected values. Add `--require-handoff` when pausing unfinished work. Add `--mode fast-track` when verifying records edited during Fast-track.

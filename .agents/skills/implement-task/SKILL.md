@@ -7,14 +7,14 @@ description: Use when asked to implement a project task, pick the next task, res
 
 Handle one task and apply the review gate before initializing project records. Open only the workflow selected below.
 
-For an existing project, run the [context pack](references/project-records.md#start-with-a-context-pack) once at session start. Use the current request and confirm any record details needed before acting.
+For an existing project, run the [context pack](references/project-records.md#start-with-a-context-pack) once at session start. When resuming, use `--max-tokens 800` for that call to include handoff details and eligible code. Use the current request and confirm any record details needed before acting.
 
 ## Pause and resume
 
 On a client without automatic history compaction, pause when the client reports low context while there is still room to save progress. Use the same steps when the user asks to pause.
 
 - **Pause with work remaining.** Update `checkpoint.md` with the current task ID, target workspace, acceptance criteria, completed work, and actual check results. Follow the [session handoff rule](references/project-records.md#session-handoff) to record why work stopped and the next concrete action. Run the [record verifier](references/project-records.md#verify-project-records) with `--require-handoff`. Give the user the project slug and task ID for the new chat.
-- **Resume in a new chat.** Start with the context pack. Read the matching checkpoint and handoff, confirm the task and target against the current workspace, and pick up the first unfinished step. Reuse check results that still match the code. Honor any pending review and its recorded round.
+- **Resume in a new chat.** Start with the context pack and confirm the task, target, and next unfinished step. Open checkpoint or handoff sections for any acceptance criteria, checks, or decisions missing from the pack. Reuse check results that still match the code. Honor any pending review and its recorded round.
 
 ## Review gate
 

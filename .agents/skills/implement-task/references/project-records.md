@@ -6,7 +6,9 @@ Keep project records under `projects/<project>/` in Skill-harness. Identify the 
 
 Run [`scripts/context_pack.py`](../../../../scripts/context_pack.py) with the existing project slug at session start. The compact view shows the open task, short Git status, and up to two matching memory headings. The expanded view adds relevant tracked module paths, a blocker from a matching unfinished handoff, and up to five memory headings. Automatic mode uses up to 350 for compact sessions and 600 for four or more changed files or a task that is blocked, under review, or awaiting changes. Set `--max-tokens` explicitly to choose the budget. Values up to 350 use the compact view and higher values use the expanded view, capped at 1000.
 
-Use `--workspace <path>` when the user specifies the target. Use `--keyword <term>` when the request supplies a more relevant memory term. Open the referenced headings and record sections as needed for evidence or for a paused task's next action.
+Use `--max-tokens 800` for a resumed task. Use `--workspace <path>` when the user specifies the target and `--keyword <term>` for a more relevant memory term. Open the referenced headings and record sections when the pack lacks the evidence you need.
+
+An expanded pack shows the completed work and next action from the matching unfinished handoff when present. It can inline the tracked diff against `HEAD` and focused source ranges when they total fewer than 120 lines. List each tracked file under `## Hot files` as a bullet with a backticked path and an optional range such as `L20-L35`. The output labels excerpts and uses paths when inline code exceeds its budget. Consult the source only for details missing from the pack.
 
 | File | Purpose | Who updates it |
 | --- | --- | --- |

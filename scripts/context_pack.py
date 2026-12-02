@@ -2,7 +2,8 @@
 """Print a compact, read-only project context block."""
 
 import argparse
-from pathlib import Path, PurePosixPath
+from itertools import islice
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
 import sys
@@ -18,8 +19,10 @@ from verify_records import STATES, contains_secret, field, git, markdown_lines, 
 DEFAULT_BUDGET = 600
 FAST_TRACK_BUDGET = 350
 MAX_BUDGET = 1000
+INLINE_LINE_LIMIT = 120
 PAUSED_STATES = {"blocked", "in_review", "changes_requested"}
 MEMORY_HEADING = re.compile(r"(Decision|Discovery|Pitfall)\s*\|\s*(.+)", re.I)
+HOT_FILE = re.compile(r"\s*[-*]\s+`([^`]+)`(?:\s+L([1-9]\d*)-L([1-9]\d*))?\s*")
 COMMON_WORDS = set("a an and as at by for from in into is of on or the to with task fix add update".split())
 
 
@@ -104,18 +107,9 @@ def module_files(workspace: Path | None, changes: list[tuple[str, str]], terms: 
     )
 
 
-def blocker(project: Path, task: str) -> str:
-    if not task:
-        return ""
-    lines = markdown_lines((read_record(project / "handoff.md") or b"").decode("utf-8-sig"))
-    if field(lines, "Current task").casefold() != task.casefold():
-        return ""
-    state = field(lines, "State").lower()
-    if state not in STATES - {"done", "todo"}:
-        return ""
-    notes = sections(lines).get("Blockers and open questions", [])
-    for line in (*notes, field(lines, "Stop reason")):
-        note = line.strip(" -*")
+def first_note(lines: list[str]) -> str:
+    for line in lines:
+        note = re.sub(r"^\s*[-*+]\s+", "", line).strip()
         if (
             meaningful(note)
             and not contains_secret(note)
@@ -123,6 +117,117 @@ def blocker(project: Path, task: str) -> str:
         ):
             return note
     return ""
+
+
+def handoff_context(project: Path, task: str) -> dict[str, str]:
+    if not task:
+        return {}
+    lines = markdown_lines((read_record(project / "handoff.md") or b"").decode("utf-8-sig"))
+    if field(lines, "Current task").casefold() != task.casefold():
+        return {}
+    state = field(lines, "State").lower()
+    if state not in STATES - {"done", "todo"}:
+        return {}
+    headings = sections(lines)
+    completed = first_note(headings.get("Work completed", []))
+    next_action = first_note(headings.get("Next action", []))
+    stop = first_note(headings.get("Blockers and open questions", []))
+    if not next_action or state == "blocked":
+        stop = stop or first_note([field(lines, "Stop reason")])
+    return {label: note for label, note in (("Done", completed), ("Next", next_action), ("Blocker", stop)) if note}
+
+
+def inline_path(path: PurePosixPath) -> bool:
+    name = path.name.lower()
+    return bool(path.parts) and (
+        not path.is_absolute()
+        and not PureWindowsPath(str(path)).drive
+        and ".." not in path.parts
+        and INSTALL_DIR not in path.parts
+        and ".git" not in path.parts
+        and not name.startswith(".env")
+        and name not in {"id_rsa", "id_ed25519"}
+        and path.suffix.lower() not in {".pem", ".key", ".pfx", ".p12"}
+        and not contains_secret(path.as_posix())
+    )
+
+
+def inline_code(workspace: Path | None, changes: list[tuple[str, str]] | None, hot: list[str]) -> list[str]:
+    if workspace is None or changes is None or (not changes and not hot):
+        return []
+    paths = [path for flag, path in changes if flag != "??"]
+    if any("R" in flag or "C" in flag for flag, _ in changes) or any(
+        not inline_path(PurePosixPath(path)) for path in paths
+    ):
+        return []
+
+    lines = []
+    line_count = 0
+    try:
+        if paths:
+            root = git(workspace, "rev-parse", "--show-toplevel").decode("utf-8").rstrip("\r\n")
+            patch = git(Path(root), "diff", "--no-ext-diff", "--no-textconv", "--no-color",
+                        "--no-prefix", "--unified=0", "HEAD", "--", *paths).decode("utf-8")
+            if patch:
+                diff_lines = patch.splitlines()
+                line_count = len(diff_lines)
+                if line_count >= INLINE_LINE_LIMIT:
+                    return []
+                lines = ["Diff:", *[line for line in diff_lines if not line.startswith(("diff --git ", "index "))]]
+
+        workspace = workspace.resolve()
+        for entry in hot:
+            match = HOT_FILE.fullmatch(entry)
+            if not match:
+                continue
+            path = PurePosixPath(match[1].replace("\\", "/"))
+            if not inline_path(path):
+                return []
+            source = workspace / path
+            if source.resolve() != source or not source.is_file():
+                continue
+            if not git(workspace, "ls-files", "-z", "--", str(path)):
+                continue
+            start, end = (int(match[2]), int(match[3])) if match[2] else (1, INLINE_LINE_LIMIT)
+            if end < start or end - start >= INLINE_LINE_LIMIT:
+                return []
+            with source.open(encoding="utf-8") as handle:
+                snippet = [line.rstrip("\n") for line in islice(handle, start - 1, end)]
+            line_count += len(snippet)
+            if line_count >= INLINE_LINE_LIMIT:
+                return []
+            if snippet:
+                lines.extend([f"Hot {path}:{start}-{start + len(snippet) - 1}", *snippet])
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError):
+        return []
+
+    if any(
+        any(not (char.isprintable() or char == "\t") for char in line)
+        or contains_secret(line.removeprefix("+").removeprefix("-"))
+        for line in lines
+    ):
+        return []
+    return lines
+
+
+def fit_code(lines: list[str], size: int) -> list[str]:
+    if not lines:
+        return []
+    if len("\n".join(lines).encode("utf-8")) + 1 <= size:
+        return lines
+    excerpt = [f"{lines[0].rstrip(':')} excerpt:"]
+    omitted = "[more code omitted]"
+    size -= len(excerpt[0].encode("utf-8")) + len(omitted) + 2
+    for line in lines[1:]:
+        size -= len(line.encode("utf-8")) + 1
+        if size < 0:
+            break
+        excerpt.append(line)
+    if len(excerpt) >= 2 and (lines[0] != "Diff:" or any(
+        line.startswith(("+", "-")) and not line.startswith(("+++ ", "--- ")) for line in excerpt[1:]
+    )):
+        return [*excerpt, omitted]
+    return []
 
 
 def limit(text: str, size: int) -> str:
@@ -156,8 +261,9 @@ def context_pack(
     checkpoint = markdown_lines((read_record(project / "checkpoint.md") or b"").decode("utf-8-sig"))
     metadata_end = next((i for i, line in enumerate(checkpoint) if re.match(r"^\s*##\s", line)), len(checkpoint))
     metadata = checkpoint[:metadata_end]
+    headings = sections(checkpoint)
     task_id = field(metadata, "Current task")
-    task, state = active_task(task_id, sections(checkpoint).get("Task status", []))
+    task, state = active_task(task_id, headings.get("Task status", []))
     search = keywords(" ".join(terms)) if terms else keywords(task) - COMMON_WORDS
     if contains_secret(task):
         task, task_id = "redacted", ""
@@ -192,10 +298,21 @@ def context_pack(
         status_line = f"Git status: {len(entries)} changed - " + "; ".join(entries)
     lines = [limit(task_line, budget // 5), limit(status_line, budget // 5)]
     if expanded:
-        if stop := blocker(project, task_id if task else ""):
-            lines.append(limit("Blocker: " + stop, budget // 7))
-        if files := module_files(workspace, changes or [], search):
-            lines.append(limit("Module files: " + "; ".join(files), budget // 6))
+        handoff = handoff_context(project, task_id if task else "")
+        divisors = {"Done": 5, "Next": 3, "Blocker": 7}
+        for label, note in handoff.items():
+            lines.append(limit(f"{label}: {note}", budget // divisors[label]))
+        available = budget - sum(len(line.encode("utf-8")) + 1 for line in lines)
+        hot = headings.get("Hot files", []) if task_id and task else []
+        snippet = fit_code(inline_code(workspace, changes, hot), available - (55 if matches else 30))
+        if snippet:
+            lines.extend(snippet)
+        else:
+            files = [match[1] for entry in hot if (match := HOT_FILE.fullmatch(entry)) and
+                     inline_path(PurePosixPath(match[1].replace("\\", "/")))]
+            files.extend(path for path in module_files(workspace, changes or [], search) if path not in files)
+            if files:
+                lines.append(limit("Module files: " + "; ".join(files), budget // 6))
     # A UTF-8 byte ceiling is conservative on byte-level tokenizers.
     remaining = budget - 1 - sum(len(line.encode("utf-8")) + 1 for line in lines)
     lines.append(memory_outline(matches, remaining, 5 if expanded else 2))

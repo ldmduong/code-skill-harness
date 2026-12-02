@@ -9,6 +9,10 @@
 
 <!-- Record the criteria for the current task. Update this section when selecting another task. -->
 
+## Hot files
+
+<!-- List relevant tracked files for resume. Example: - `src/app.py` L20-L35 -->
+
 ## Task status
 
 | Task | Title or source section | Status | Review round | Notes |
