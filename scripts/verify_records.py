@@ -14,7 +14,7 @@ from init_project import HARNESS_ROOT, TEMPLATES_DIR, project_directory
 
 STATES = {"todo", "in_progress", "in_review", "changes_requested", "blocked", "done"}
 MEMORY_FILES = ("memory.md", "memory-archive.md")
-RECORD_FILES = ("checkpoint.md", "handoff.md", "code-review.md", *MEMORY_FILES)
+RECORD_FILES = ("handoff.md", "code-review.md", *MEMORY_FILES)
 SECRET_MARKERS = re.compile(
     r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----"
     r"|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}"
@@ -56,6 +56,25 @@ def visible_markdown_lines(text: str):
 
 def markdown_lines(text: str) -> list[str]:
     return [line for _, line in visible_markdown_lines(text)]
+
+
+MEMORY_DIVIDER = "## Reusable notes"
+ROLLING_HANDOFF = "# Rolling Handoff"
+HANDOFF_LIMIT = 400
+
+
+def split_memory(text: str) -> tuple[str, str]:
+    """Return the current task and the reusable-note portion, including its divider."""
+    for index, line in visible_markdown_lines(text):
+        if line == MEMORY_DIVIDER:
+            lines = text.splitlines(keepends=True)
+            return "".join(lines[:index]), "".join(lines[index:])
+    return "", text
+
+
+def memory_notes(text: str) -> str:
+    task, notes = split_memory(text)
+    return notes.partition("\n")[2] if task else notes
 
 
 def sections(lines: list[str]) -> dict[str, list[str]]:
@@ -105,10 +124,7 @@ def contains_secret(line: str) -> bool:
     )
 
 
-def validate_records(
-    texts: dict[str, str], require_task: bool, new_records: frozenset[str] = frozenset(),
-    *, require_handoff: bool = False, match_handoff: bool = True,
-) -> list[str]:
+def validate_records(texts: dict[str, str], *, require_handoff: bool = False) -> list[str]:
     errors = []
     records = {}
     for name, text in texts.items():
@@ -117,7 +133,7 @@ def validate_records(
                 errors.append(f"{name}:{number}: possible sensitive value; review and redact")
         if name == "handoff.md" and not text.strip():
             continue
-        if name == "handoff.md" or (name == "checkpoint.md" and name in new_records):
+        if name == "handoff.md":
             template = (TEMPLATES_DIR / name).read_text(encoding="utf-8-sig")
             if text.splitlines() == template.splitlines():
                 continue
@@ -126,26 +142,19 @@ def validate_records(
         if not lines or not re.match(r"^#\s+\S", next((line for line in lines if line.strip()), "")):
             errors.append(f"{name}: missing top-level heading")
 
-    task = ""
-    if "checkpoint.md" in records:
-        lines = records["checkpoint.md"]
-        task = field(lines, "Current task")
-        criteria = sections(lines).get("Acceptance criteria", [])
-        has_criteria = any(map(meaningful, criteria))
-        if require_task or task or has_criteria:
-            if not meaningful(task):
-                errors.append("checkpoint.md: missing Current task")
-            if not has_criteria:
-                errors.append("checkpoint.md: fill in the Acceptance criteria section for the current task")
-
     if "handoff.md" in records:
         lines = records["handoff.md"]
         handoff_task = field(lines, "Current task")
         state = field(lines, "State").lower()
+        if lines and lines[0] == ROLLING_HANDOFF:
+            if len(texts["handoff.md"].encode("utf-8")) >= HANDOFF_LIMIT:
+                errors.append("handoff.md: rolling handoff must be under 400 UTF-8 bytes")
+            handoff_sections = sections(lines)
+            for heading in ("Work completed", "Files", "Next action"):
+                if not any(map(meaningful, handoff_sections.get(heading, []))):
+                    errors.append(f"handoff.md: add {heading}")
         if not meaningful(handoff_task):
             errors.append("handoff.md: missing Current task")
-        elif match_handoff and meaningful(task) and task != handoff_task:
-            errors.append("handoff.md: Current task differs from the checkpoint")
         if state not in STATES:
             errors.append("handoff.md: missing or invalid State")
         elif require_handoff and state == "done":
@@ -162,7 +171,8 @@ def validate_records(
                 errors.append(f"code-review.md: missing {heading} section")
 
     for name in MEMORY_FILES:
-        for number, (heading, lines) in enumerate(sections(records.get(name, [])).items(), 1):
+        entries = markdown_lines(memory_notes(texts.get(name, ""))) if name == "memory.md" else records.get(name, [])
+        for number, (heading, lines) in enumerate(sections(entries).items(), 1):
             if not re.fullmatch(r"(?:Decision|Discovery|Pitfall)\s*\|\s*\S.*", heading):
                 errors.append(f"{name}: entry {number} needs a type and topic heading")
             for label in ("Takeaway", "Applies when", "Evidence"):
@@ -171,11 +181,11 @@ def validate_records(
     return errors
 
 
-def verify_project(project: Path, full: bool, require_handoff: bool = False) -> tuple[int, list[str]]:
-    require_task = full or require_handoff
-    names = RECORD_FILES if full else ("checkpoint.md", *MEMORY_FILES)
-    if require_handoff and not full:
-        names = (*names, "handoff.md")
+def verify_project(
+    project: Path, full: bool, require_handoff: bool = False, *, updates: dict[str, bytes] | None = None,
+) -> tuple[int, list[str]]:
+    updates = updates or {}
+    names = RECORD_FILES if full or "code-review.md" in updates else ("handoff.md", *MEMORY_FILES)
     texts = {}
     errors = []
     for name in names:
@@ -184,15 +194,15 @@ def verify_project(project: Path, full: bool, require_handoff: bool = False) -> 
             errors.append(f"{name}: expected a regular file")
             continue
         try:
-            texts[name] = path.read_text(encoding="utf-8-sig")
+            raw = updates[name] if name in updates else path.read_bytes()
+            texts[name] = raw.decode("utf-8-sig")
         except FileNotFoundError:
-            if name == "checkpoint.md" and require_task:
-                errors.append(f"{name}: missing required record")
+            continue
         except (OSError, UnicodeError):
             errors.append(f"{name}: could not read a UTF-8 record")
-    return len(texts), errors + validate_records(
-        texts, require_task=require_task, require_handoff=require_handoff, match_handoff=require_handoff,
-    )
+    if full and not meaningful(field(markdown_lines(texts.get("handoff.md", "")), "Current task")):
+        errors.append("handoff.md: missing Current task")
+    return len(texts), errors + validate_records(texts, require_handoff=require_handoff)
 
 
 def git(directory: Path, *args: str) -> bytes:
@@ -220,7 +230,6 @@ def verify_git(base: str | None) -> tuple[int, list[str]]:
     ).split(b"\0")[:-1]
     errors = []
     projects: dict[PurePosixPath, dict[str, str]] = {}
-    additions: dict[PurePosixPath, set[str]] = {}
     count = 0
     for status, raw_path in zip(changes[::2], changes[1::2], strict=True):
         path = PurePosixPath(raw_path.decode("utf-8", errors="surrogateescape"))
@@ -230,8 +239,6 @@ def verify_git(base: str | None) -> tuple[int, list[str]]:
         if len(relative.parts) != 2 or path.name not in RECORD_FILES:
             continue
         count += 1
-        if status == b"A":
-            additions.setdefault(path.parent, set()).add(path.name)
         lookup = ("ls-files", "--stage") if base is None else ("ls-tree", "HEAD")
         entry = git(root, *lookup, "-z", "--", str(path))
         mode, *metadata = entry.split(b"\t", 1)[0].split() or [b""]
@@ -248,7 +255,7 @@ def verify_git(base: str | None) -> tuple[int, list[str]]:
         prefix = str(project)
         if not prefix.isascii() or not prefix.isprintable():
             prefix = ascii(prefix)
-        for error in validate_records(texts, require_task=True, new_records=frozenset(additions.get(project, ()))):
+        for error in validate_records(texts):
             errors.append(f"{prefix}/{error}")
     return count, errors
 

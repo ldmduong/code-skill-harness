@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 
 sys.dont_write_bytecode = True
 from init_project import project_directory
-from verify_records import contains_secret, visible_markdown_lines
+from verify_records import contains_secret, split_memory, visible_markdown_lines
 
 
 DEFAULT_MAX_LINES = 200
@@ -60,14 +60,15 @@ def prune(project: Path, maximum: int) -> None:
         print("No memory.md to prune.")
         return
     text = original.decode("utf-8-sig")
-    line_count = len(text.splitlines())
+    task, notes = split_memory(text)
+    line_count = len(notes.splitlines())
     if line_count <= maximum:
         print(f"memory.md has {line_count} lines (limit {maximum}).")
         return
 
     active = []
     superseded = []
-    for block in blocks(text):
+    for block in blocks(notes):
         heading = block.splitlines()[0] if block else ""
         (superseded if SUPERSEDED.fullmatch(heading) else active).append(block)
     if not superseded:
@@ -105,7 +106,7 @@ def prune(project: Path, maximum: int) -> None:
         raise ValueError(f"{archive.name} changed during pruning; retry")
     remaining = "".join(active)
     prefix = codecs.BOM_UTF8 if original.startswith(codecs.BOM_UTF8) else b""
-    replace_record(memory, original, prefix + remaining.encode())
+    replace_record(memory, original, prefix + (task + remaining).encode())
     print(f"Moved {len(superseded)} superseded entries to {archive.name}. "
           f"memory.md now has {len(remaining.splitlines())} lines (limit {maximum}).")
 

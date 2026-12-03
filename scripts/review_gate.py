@@ -13,7 +13,7 @@ from init_project import PROFILES, project_directory, workflow_profile
 MAX_ROUNDS = 2
 MAX_FAST_TRACK_FILES = 3
 LITE_FAST_TRACK_FILES = 5
-REQUIRED_KINDS = ("data", "schema", "architecture", "security", "infra")
+REQUIRED_KINDS = ("data", "schema", "architecture", "security", "infra", "concurrency")
 SELF_CHECK_KINDS = ("logic", "api")
 LIGHTWEIGHT_KINDS = ("docs", "typo", "format")
 
@@ -25,12 +25,12 @@ def project_context(
         AUTO_MEMORY_BUDGET, COMMON_WORDS, inline_memory, keywords, matching_handoff, memory_matches, memory_outline,
     )
     from prune_memory import read_record
-    from verify_records import markdown_lines, sections
+    from verify_records import markdown_lines, memory_notes, sections
 
     search = keywords(" ".join([*terms, *(path.with_suffix("").as_posix() for path in paths)]))
     search -= COMMON_WORDS | {"src", "lib", "test", "tests"}
     text = (read_record(project / "memory.md") or b"").decode("utf-8-sig") if search else ""
-    memory = sections(markdown_lines(text))
+    memory = sections(markdown_lines(memory_notes(text)))
     matches = memory_matches(memory, search)
     context = ""
     if matches:

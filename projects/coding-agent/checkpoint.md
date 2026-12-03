@@ -1,3 +1,0 @@
-# Checkpoint | coding-agent
-
-

@@ -1,17 +1,14 @@
-# Project Handoff
-
-- **Current task:** EXPORT-RESUME-01
-- **State:** in_progress
-- **Stop reason:** Session 1 ended after decoder validation.
+# Rolling Handoff
+- Current task: EXPORT-RESUME-01
+- State: in_progress
+- Target workspace: ../../..
+- Test command: python -B -m unittest discover -v
 
 ## Work completed
+- Decoder validates attempts. Six tests passed.
 
-- The receipt decoder retains well-formed attempts and rejects malformed explicit attempts. Six tests passed.
+## Files
+- receipt.py, test_dispatch.py
 
 ## Next action
-
-- Pass the decoded attempt from `ExportService.receive` to `JobStore.finish` and enforce the active-attempt and first-attempt legacy receipt rules. Normalize legacy snapshot attempts by stored status without mutating caller rows. Add regression tests for retries and restore.
-
-## Blockers and open questions
-
-- No blockers. The protocol and compatibility rules are in the target README.
+- Pass attempts to JobStore.finish, normalize legacy snapshots per README, and test both paths.

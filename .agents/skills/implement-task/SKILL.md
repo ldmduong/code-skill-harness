@@ -7,9 +7,9 @@ description: Use when asked to implement a project task, pick the next task, res
 
 Handle one task under the [one-session rule](../../../AGENTS.md#roles-and-workflow).
 
-Confirm the target and acceptance criteria from the applicable plan or request. Run the review gate before loading context or initializing records. For tracked work, run [`python scripts/harness_cli.py start <project>`](references/project-records.md#start-with-a-context-pack) when existing records can inform the task. Honor any pending review round. On a first session, initialize only the records this workflow needs.
+Confirm the target and acceptance criteria from the applicable plan or request. Run the review gate before loading context or initializing records. For tracked work, load the [context pack](references/project-records.md#start-with-a-context-pack) when existing records can inform the task. Honor any pending review round.
 
-Use the pack's inline `Hot` ranges, diff, and memory entries directly. Never reread an included range or entry, or open all of `checkpoint.md` or `memory.md` after the pack. Look up only missing headings or line ranges. Refresh an affected range if it changed after packing.
+Treat memory as read-only during ordinary work. Use the pack's inline `Hot` ranges, diff, and memory entries directly. Never reread an included range or entry, or open all of `memory.md` after the pack. Look up only missing headings or line ranges. Refresh an affected range if it changed after packing.
 
 ## Pause and resume
 
@@ -29,8 +29,8 @@ Use `--self-check` for low-risk logic or API work with clear automated checks. U
 
 ## Fast-track
 
-Implement, inspect the final diff, and run the relevant checks in the same pass. Lite supports up to five ordinary files and uses checkpoint and memory for tracked work. Use the [Fast-track closeout](references/project-records.md#fast-track-closeout) when the gate requests tracking. Complete only when the criteria and required checks pass.
+Implement, inspect the final diff, and run the relevant checks in the same pass. Lite supports up to five ordinary files. When tracking is required, save a [rolling handoff](references/project-records.md#session-handoff) after the first meaningful edit and before tests or review. Use [tracked closeout](references/project-records.md#verify-project-records) after checks. Complete only when the criteria and required checks pass.
 
 ## Full workflow
 
-Open the [full implementation workflow](references/full-workflow.md) when the gate requires formal review, the user requires it, or the task needs substantial design. Auth, database schema, and infrastructure changes use this workflow. Use `--profile standard` on record commands when a Lite task escalates. For an otherwise Lite task that must pause, save a handoff and resume with Lite. Carry forward test evidence and open the [review contract](references/review-contract.md) when preparing a candidate.
+Open the [full implementation workflow](references/full-workflow.md) when the gate requires formal review, the user requires it, or the task needs substantial design. Auth, database schema, infrastructure, and concurrency changes use this workflow. Use `--profile standard` on record commands when a Lite task escalates. For an otherwise Lite task that must pause, save a handoff and resume with Lite. Carry forward test evidence and open the [review contract](references/review-contract.md) when preparing a candidate.

@@ -13,7 +13,10 @@ from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_pro
 from install import INSTALL_DIR
 from prune_memory import read_record
 from review_gate import MAX_FAST_TRACK_FILES
-from verify_records import STATES, contains_secret, field, git, markdown_lines, meaningful, sections
+from verify_records import (
+    ROLLING_HANDOFF, STATES, contains_secret, field, git, markdown_lines, meaningful,
+    memory_notes, sections,
+)
 
 
 DEFAULT_BUDGET = 600
@@ -141,11 +144,12 @@ def handoff_context(project: Path, task: str) -> dict[str, str]:
     state = field(lines, "State").lower()
     headings = sections(lines)
     completed = first_note(headings.get("Work completed", []))
+    files = first_note(headings.get("Files", []))
     next_action = first_note(headings.get("Next action", []))
     stop = first_note(headings.get("Blockers and open questions", []))
     if not next_action or state == "blocked":
         stop = stop or first_note([field(lines, "Stop reason")])
-    return {label: note for label, note in (("Done", completed), ("Next", next_action), ("Blocker", stop)) if note}
+    return {label: note for label, note in (("Done", completed), ("Files", files), ("Next", next_action), ("Blocker", stop)) if note}
 
 
 def inline_path(path: PurePosixPath) -> bool:
@@ -291,8 +295,8 @@ def inline_memory(matches: list[str], memory: dict[str, list[str]], size: int) -
     return ""
 
 
-def checkpoint_sections(checkpoint: bytes) -> tuple[list[str], dict[str, list[str]]]:
-    lines = markdown_lines(checkpoint.decode("utf-8-sig"))
+def handoff_sections(handoff: bytes) -> tuple[list[str], dict[str, list[str]]]:
+    lines = markdown_lines(handoff.decode("utf-8-sig"))
     metadata_end = next((i for i, line in enumerate(lines) if re.match(r"^\s*##\s", line)), len(lines))
     return lines[:metadata_end], sections(lines)
 
@@ -315,9 +319,16 @@ def context_pack(
     lite = workflow_profile(profile) == "lite"
     if lite:
         max_tokens = min(max_tokens or FAST_TRACK_BUDGET, FAST_TRACK_BUDGET)
-    metadata, headings = checkpoint_sections(read_record(project / "checkpoint.md") or b"")
+    saved_memory = (read_record(project / "memory.md") or b"").decode("utf-8-sig")
+    rolling = read_record(project / "handoff.md") or b""
+    is_rolling = rolling.startswith(ROLLING_HANDOFF.encode())
+    metadata, headings = handoff_sections(rolling)
     task_id = field(metadata, "Current task")
     task, state = active_task(task_id, headings.get("Task status", []))
+    if is_rolling:
+        state = field(metadata, "State")
+        if state == "done":
+            task, state = "", ""
     search = keywords(" ".join(terms)) if terms else keywords(task) - COMMON_WORDS
     if contains_secret(task):
         task, task_id = "redacted", ""
@@ -339,7 +350,7 @@ def context_pack(
     else:
         guidance = ""
 
-    memory = sections(markdown_lines((read_record(project / "memory.md") or b"").decode("utf-8-sig")))
+    memory = sections(markdown_lines(memory_notes(saved_memory)))
     matches = memory_matches(memory, search)
     task_line = f"Task: {task or 'none open'}" + (f" [{state}]" if state else "")
     if changes is None:
@@ -350,8 +361,8 @@ def context_pack(
         entries = [f"{flag} {path if not contains_secret(path) else '[redacted]'}" for flag, path in changes]
         status_line = f"Git status: {len(entries)} changed - " + "; ".join(entries)
     lines = [limit(task_line, budget // 5), limit(status_line, budget // 5)]
-    handoff = handoff_context(project, task_id if task else "") if expanded or lite else {}
-    divisors = {"Done": 5, "Next": 3, "Blocker": 7}
+    handoff = handoff_context(project, task_id if task else "") if expanded or lite or is_rolling else {}
+    divisors = {"Done": 5, "Files": 6, "Next": 3, "Blocker": 7}
     for label, note in handoff.items():
         lines.append(limit(f"{label}: {note}", budget // divisors[label]))
 
@@ -370,7 +381,7 @@ def context_pack(
     ):
         entry = f"Test command: {command}"
         if len(entry.encode("utf-8")) + 1 > available - reserve:
-            entry = "Test command: see checkpoint.md"
+            entry = "Test command: see handoff.md"
         size = len(entry.encode("utf-8")) + 1
         if size <= available - reserve:
             lines.insert(3 if "Done" in handoff else 2, entry)
@@ -418,7 +429,7 @@ def context_pack(
             space = budget - reserve - sum(len(line.encode("utf-8")) + 1 for line in lines)
             entry = f"Criteria: {criteria}"
             if len(entry.encode("utf-8")) + 1 > space:
-                entry = "Criteria: see checkpoint.md"
+                entry = "Criteria: see handoff.md"
             if len(entry.encode("utf-8")) + 1 <= space:
                 lines.append(limit(entry, space - 1))
     # A UTF-8 byte ceiling is conservative on byte-level tokenizers.

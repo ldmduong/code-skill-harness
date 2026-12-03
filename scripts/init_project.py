@@ -4,12 +4,14 @@
 import argparse
 from pathlib import Path
 import re
+import sys
+
+sys.dont_write_bytecode = True
 
 
 HARNESS_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_DIR = HARNESS_ROOT / ".agents" / "skills" / "implement-task" / "templates"
-DEFAULT_RECORDS = ("checkpoint", "code-review", "memory")
-RECORDS = (*DEFAULT_RECORDS, "handoff")
+RECORDS = ("memory", "code-review", "handoff")
 PROFILES = ("standard", "lite")
 
 
@@ -52,8 +54,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         project_dir = project_directory(args.project)
-        default = ("checkpoint", "memory") if workflow_profile(args.profile) == "lite" else DEFAULT_RECORDS
-        names = dict.fromkeys(args.only or default)
+        names = dict.fromkeys(args.only or ("memory",))
         templates = {
             f"{name}.md": (TEMPLATES_DIR / f"{name}.md").read_bytes()
             for name in names
