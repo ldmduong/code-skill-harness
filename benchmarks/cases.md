@@ -9,6 +9,8 @@ For each case, record:
 
 Give each candidate the task prompt and its permitted inputs. Keep independent grading checks separate from the candidate's instructions.
 
+Use the [evaluator](README.md) for stock reservation, export retry, invoice summary, and activity refactoring. The other cases describe historical or companion-repository procedures.
+
 ## Cases
 
 ### TICKET-FILTER-01

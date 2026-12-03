@@ -11,6 +11,8 @@ git clone https://github.com/ldmduong/code-skill-harness.git "D:\code-skill-harn
 python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame"
 ```
 
+Add `--hook` to install the optional Git pre-commit check in the same command. Add `--profile full` to select the Full workflow.
+
 Open the project in your coding agent. Two prompts cover everyday use.
 
 - **Start work.** “Fix the Restart button and run the relevant tests.”
@@ -44,6 +46,8 @@ Ask for **Full** when you need formal review for a task, or install with `--prof
 
 The agent keeps reusable lessons in memory.md and progress in a rolling handoff under 400 UTF-8 bytes. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
 
+When installed at the root of a Git checkout, the installer registers the trusted source in that checkout's local Git configuration. `coding-agent-py` discovers the installation automatically when you use `agent run`. The runtime checks the actual candidate before completion. Changes without a trusted classification wait for review. After inspecting the verified diff, run `agent approve <run-id> <candidate-sha>`. Registration is local to the checkout, so run the installer once on a new clone.
+
 ## Skills
 
 | Area | Available skills |
@@ -61,7 +65,7 @@ The core workflow is defined in Markdown. Skills with helper scripts document th
 
 ## Benchmarks
 
-Use [`benchmarks/cases.md`](benchmarks/cases.md) to define tasks with a known starting state and acceptance checks. Compare the same cases against a baseline in fresh sessions. Record correctness, safety, code quality, token use, and wall time in [`benchmarks/results.md`](benchmarks/results.md). The repository currently provides the benchmark format and rubric.
+Use the official SWE-bench evaluator to compare Direct and Harness predictions on the same real issues. Run `python -B benchmarks/run.py self-check` for local regression controls. [Benchmark commands and grading scope](benchmarks/README.md) · [Historical results](benchmarks/results.md)
 
 ## License and credits
 

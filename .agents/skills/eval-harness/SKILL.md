@@ -17,6 +17,8 @@ Compare the current skill or workflow with its previous version or a baseline wi
 
 Run each variant in a fresh context on an isolated copy of the same starting state. Repeat cases if variation could change the conclusion. If fresh runs are unavailable, score only comparable recorded results and label missing runs.
 
+Use the [official SWE-bench evaluator](../../../benchmarks/README.md#swe-bench-lite-and-verified) for matched predictions on real issues. Use the local runner for fixture regressions. Keep generated JSON as the evidence for any summarized result.
+
 Grade correctness and safety first. Record passing, failing, blocked, and unrun checks separately. For review tasks, distinguish verified findings from false positives and missed issues.
 
 ## Measure each run

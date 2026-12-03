@@ -1,6 +1,6 @@
 # Full implementation workflow
 
-Read the [project records guide](project-records.md) when opening or saving task records. Use the [one-session rule](../../../../AGENTS.md#roles-and-workflow) and perform only the roles the task needs. When delegating, send the target, scoped assignment, acceptance criteria, and relevant evidence.
+Read the [project records guide](project-records.md) when opening or saving task records. Use the [one-session rule](../../../../AGENTS.md#workflow-and-records) and perform only the roles the task needs. When delegating, send the target, scoped assignment, acceptance criteria, and relevant evidence.
 
 ## Roles
 

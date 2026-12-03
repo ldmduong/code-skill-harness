@@ -38,4 +38,4 @@ For older projects, copy the current next action from historical records into a 
 
 ### Optional Git hook
 
-Run `python scripts/install_record_hook.py` from a harness checkout or `python .skill-harness/scripts/install_record_hook.py` from an installed project. The hook checks staged record changes. Stage corrected records before retrying the commit.
+To install the hook alongside the harness, run `python scripts/install.py <target-project> --hook` from the harness checkout. To add the hook to the checkout itself, run `python scripts/install.py --hook`. For an already-installed project, run `python .skill-harness/scripts/install.py --hook` from the project root. The hook checks staged record changes. Stage corrected records before retrying the commit.

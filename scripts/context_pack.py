@@ -314,7 +314,7 @@ def target_workspace(project: Path, metadata: list[str], workspace: Path | None)
 
 def context_pack(
     project: Path, workspace: Path | None, terms: list[str], max_tokens: int | None = None,
-    *, guide: bool = False, profile: str | None = None,
+    *, guide: bool = False, profile: str | None = None, handoff_task: str | None = None,
 ) -> str:
     lite = workflow_profile(profile) == "lite"
     if lite:
@@ -324,6 +324,8 @@ def context_pack(
     is_rolling = rolling.startswith(ROLLING_HANDOFF.encode())
     metadata, headings = handoff_sections(rolling)
     task_id = field(metadata, "Current task")
+    if handoff_task is not None and task_id != handoff_task:
+        metadata, headings, task_id, is_rolling = [], {}, "", False
     task, state = active_task(task_id, headings.get("Task status", []))
     if is_rolling:
         state = field(metadata, "State")

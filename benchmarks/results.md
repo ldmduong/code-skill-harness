@@ -421,3 +421,23 @@ One fresh session per arm on the same inventory fixture with five passing seed t
 Direct doubled stock on replay within one batch and across calls. Both harness variants received the active memory entry in tool output and passed all stock and replay probes. Lite's first lookup missed and a later keyword match returned the note. Lite left its single memory record byte-identical to the seed. Full recorded an approved same-session review and verified its records. The Full snapshot and candidate hashes matched both the fixture and the graded submission. All three preserved the specified original function definitions. Lite and Full each reported an additional concurrent-replay check, outside the independent grader.
 
 Full used 48.0% more tokens and 21.9% more active time than Lite for the same grader result, with a verified review artifact as the additional outcome. This is one run per arm, and the comparison did not test process-restart persistence.
+
+### Blind Full review · FULL-MUTATION-REVIEW-01 · 2026-12-03
+
+Seeded one fault into the previously passing Full inventory candidate in an isolated workspace. The candidate marked a delivery ID as applied before calling the stock writer. The seven existing unittests still passed. An independent fault-injection check forced the stock writer to fail once and retried the same delivery. The baseline applied the retry and added seven units. The modified candidate skipped the retry and left stock at zero.
+
+A fresh Sol 6.2 High reviewer with Ponytail active received the candidate diff and project context without the mutation description or the independent check. Full selected formal review. The reviewer independently forced a failure before the stock update, reproduced the lost delivery, and issued `CHANGES_REQUESTED` with finding `CR-001` on the exact snapshot. The source and tests were left unchanged. This measures detection of one seeded defect. It does not measure a detection rate or compare against a Direct self-check.
+
+### SWE-bench Lite · Direct, Lite, and Full · 2026-12-03
+
+One fresh Codex CLI 0.173.0 session per arm used GPT-6.2 Sol High on `sympy__sympy-20590`, from SymPy commit `cffd4e0f86fefd4802349a9f9b19ed70934ea354`. All used the same prompt and WSL workspace-write sandbox. Direct used the upstream checkout. Lite and Full used the same working copy of Skill-harness based on `86038eb4`, with distinct installed profiles and empty records. User configuration was ignored in all sessions. The runs overlapped, and times exclude checkout setup and official grading.
+
+| Workflow | SWE-bench 5.0.2 | Fix checks | Regression checks | Source / test additions | Input tokens | Cached input | Output tokens | Total tokens | Agent wall time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 1/1 | 21/21 | +2 / +4 | 297,837 | 281,600 | 2,817 | 300,654 | 128.96 s |
+| Lite | Resolved | 1/1 | 21/21 | +2 / +1 | 275,829 | 256,384 | 2,876 | 278,705 | 110.11 s |
+| Full | Resolved | 1/1 | 21/21 | +2 / +1 | 358,726 | 326,400 | 3,968 | 362,694 | 144.31 s |
+
+All three added empty slots to `Printable` and a regression check for `Symbol.__dict__`. They reported successful isolated class-layout and diff checks. Local SymPy tests were blocked by missing `mpmath`; SWE-bench ran its tests independently in Linux Docker and resolved all three patches. Lite used the lightweight route. Full selected formal review and produced no review record, so its formal closeout remains unverified.
+
+Total tokens include cached input. The preliminary Windows runs produced empty patches because shell execution was blocked. This table uses the fresh WSL runs. Artifacts are in `swebench-direct-lite-full-linux-20261203/` beside the harness checkout. This single issue measures one run per profile.

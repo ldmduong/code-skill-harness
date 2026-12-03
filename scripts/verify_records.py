@@ -223,8 +223,8 @@ def git(directory: Path, *args: str) -> bytes:
     ).stdout
 
 
-def git_root() -> Path:
-    return Path(git(HARNESS_ROOT, "rev-parse", "--show-toplevel").decode().rstrip("\r\n")).resolve()
+def git_root(directory: Path = HARNESS_ROOT) -> Path:
+    return Path(git(directory, "rev-parse", "--show-toplevel").decode().rstrip("\r\n")).resolve()
 
 
 def verify_git(base: str | None) -> tuple[int, list[str]]:

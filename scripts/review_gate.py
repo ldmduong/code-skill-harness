@@ -2,6 +2,7 @@
 """Decide whether a task needs formal review or has reached its review limit."""
 
 import argparse
+from collections.abc import Iterable
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import sys
@@ -45,6 +46,51 @@ def project_context(
     return reasons, context
 
 
+def decision_for(
+    paths: set[PurePosixPath], profile: str, kinds: Iterable[str] = (), *, self_check: bool = False,
+    require_review: bool = False, submitted_rounds: int = 0,
+) -> dict:
+    kinds = set(kinds)
+    reasons = [kind for kind in REQUIRED_KINDS if kind in kinds]
+    if len(paths) > MAX_LITE_FILES:
+        reasons.append("multiple_files")
+    if profile == "full" or require_review or submitted_rounds:
+        reasons.append("formal_review_required")
+
+    if not reasons:
+        if not paths:
+            reasons.append("unknown_scope")
+        elif not kinds:
+            reasons.append("unclassified_change")
+        elif kinds.intersection(SELF_CHECK_KINDS) and not self_check:
+            reasons.append("self_check_required")
+        elif kinds <= set(LIGHTWEIGHT_KINDS) and "docs" in kinds and any(
+            path.suffix.lower() != ".md" for path in paths
+        ):
+            reasons.append("change_not_confirmed_cosmetic")
+
+    if reasons and submitted_rounds >= MAX_ROUNDS:
+        decision = "blocked"
+        reasons.append("round_limit_reached")
+    else:
+        decision = "review" if reasons else "lightweight"
+    return {
+        "decision": decision,
+        "workflow": "lite" if decision == "lightweight" else "full",
+        "reasons": reasons,
+        "file_count": len(paths),
+        "submitted_rounds": submitted_rounds,
+        "max_rounds": MAX_ROUNDS,
+    }
+
+
+def change_paths(values: Iterable[str]) -> set[PurePosixPath]:
+    paths = {PurePosixPath(path.replace("\\", "/")) for path in values}
+    if any(path.is_absolute() or PureWindowsPath(path).drive or ".." in path.parts or not path.parts for path in paths):
+        raise ValueError("use workspace-relative file paths without parent references")
+    return paths
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", help="Workspace-relative paths changed by the task")
@@ -69,14 +115,8 @@ def main() -> int:
     if (args.keyword or args.resume or args.task) and not args.project:
         parser.error("--keyword, --task, and --resume require --project")
 
-    paths = {PurePosixPath(path.replace("\\", "/")) for path in args.paths}
-    if any(
-        path.is_absolute() or PureWindowsPath(path).drive or ".." in path.parts or not path.parts
-        for path in paths
-    ):
-        parser.error("use workspace-relative file paths without parent references")
-
     try:
+        paths = change_paths(args.paths)
         profile = workflow_profile(args.profile)
         tracking, memory = (
             project_context(project_directory(args.project), paths, args.keyword, args.resume, args.task)
@@ -84,46 +124,16 @@ def main() -> int:
         )
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
-    kinds = set(args.kind)
-    reasons = [kind for kind in REQUIRED_KINDS if kind in kinds]
-    if len(paths) > MAX_LITE_FILES:
-        reasons.append("multiple_files")
-    if profile == "full" or args.require_review or args.submitted_rounds:
-        reasons.append("formal_review_required")
-
-    if not reasons:
-        if not paths:
-            reasons.append("unknown_scope")
-        elif not kinds:
-            reasons.append("unclassified_change")
-        elif kinds.intersection(SELF_CHECK_KINDS) and not args.self_check:
-            reasons.append("self_check_required")
-        elif kinds <= set(LIGHTWEIGHT_KINDS) and "docs" in kinds and any(
-            path.suffix.lower() != ".md" for path in paths
-        ):
-            reasons.append("change_not_confirmed_cosmetic")
-
-    if reasons and args.submitted_rounds >= MAX_ROUNDS:
-        decision = "blocked"
-        reasons.append("round_limit_reached")
-    else:
-        decision = "review" if reasons else "lightweight"
-    result = {
-        "decision": decision,
-        "workflow": "lite" if decision == "lightweight" else "full",
-        "reasons": reasons,
-        "file_count": len(paths),
-        "submitted_rounds": args.submitted_rounds,
-        "max_rounds": MAX_ROUNDS,
-    }
+    result = decision_for(paths, profile, args.kind, self_check=args.self_check,
+                          require_review=args.require_review, submitted_rounds=args.submitted_rounds)
     if args.project:
-        if decision != "lightweight":
+        if result["decision"] != "lightweight":
             tracking.append("formal_review")
         result.update(profile=profile, track_records=bool(tracking), record_reasons=tracking)
         if memory:
             result["memory_context"] = memory
     print(json.dumps(result))
-    return 1 if decision == "blocked" else 0
+    return 1 if result["decision"] == "blocked" else 0
 
 
 if __name__ == "__main__":

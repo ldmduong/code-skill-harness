@@ -2,6 +2,7 @@
 """Start a harness session or run its final tests and record checks."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -12,8 +13,9 @@ import sys
 
 sys.dont_write_bytecode = True
 from context_pack import handoff_sections, context_pack, target_workspace
-from init_project import PROFILES, project_directory, workflow_profile
+from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
 from prune_memory import DEFAULT_MAX_LINES, prune, read_record, replace_record
+from review_gate import change_paths, decision_for
 from verify_records import (
     ROLLING_HANDOFF, contains_secret, field, handoff_size_error, markdown_lines,
     meaningful, memory_notes, sections, verify_project,
@@ -52,6 +54,49 @@ def render_handoff(task: str, state: str, note: str, files: str, next_action: st
     if size_error:
         raise ValueError(size_error)
     return record
+
+
+def sync_handoff(project: Path, task: str, path_changed: str | None, result: str | None) -> None:
+    path = project / "handoff.md"
+    previous = read_record(path)
+    metadata, headings = handoff_sections(previous or b"")
+    owner = field(metadata, "Current task")
+    old_state = field(metadata, "State")
+    same_task = owner == task
+    if result and not same_task:
+        return
+    if meaningful(owner) and not same_task and old_state != "done":
+        raise ValueError("An unfinished handoff belongs to a different task")
+
+    def value(heading: str, fallback: str) -> str:
+        lines = headings.get(heading, []) if same_task else []
+        return " ".join(line.removeprefix("- ") for line in lines if line.strip()) or fallback
+
+    default_note = "Edits saved."
+    default_next = "Inspect the diff and run focused tests."
+    failure_next = "Inspect the failing checks and rerun them."
+    note = value("Work completed", default_note)
+    files = value("Files", "")
+    next_action = value("Next action", default_next)
+    state = old_state if same_task and old_state in ("blocked", "in_review", "changes_requested") else "in_progress"
+    if path_changed is not None:
+        if " | " in path_changed:
+            raise ValueError("The changed path contains the handoff file separator")
+        files = " | ".join(dict.fromkeys([*filter(None, files.split(" | ")), path_changed]))
+    elif result in ("verified", "completed"):
+        state, next_action = "done", "Complete."
+        if note == default_note:
+            note = "Verification passed." if result == "verified" else "Session completed."
+    elif result == "in_review":
+        state = "in_review"
+        if next_action == default_next:
+            next_action = "Review the verified candidate before approval."
+    elif result == "tests_failed" and next_action == default_next:
+        next_action = failure_next
+    payload = render_handoff(task, state, note, files, next_action)
+    if payload != previous:
+        project.mkdir(parents=True, exist_ok=True)
+        replace_record(path, previous, payload)
 
 
 def run_test(command: str, workspace: Path | None) -> int:
@@ -147,6 +192,7 @@ def finish(args: argparse.Namespace, project: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime-root", type=Path, default=HARNESS_ROOT, help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="action", required=True)
     start = commands.add_parser("start", help="Print startup context")
     end = commands.add_parser("finish", help="Run the recorded test command and verify records")
@@ -158,11 +204,22 @@ def main() -> int:
     roll.add_argument("--next", required=True, dest="next_action")
     roll.add_argument("--state", choices=("in_progress", "blocked", "in_review", "changes_requested", "done"),
                       default="in_progress")
+    sync = commands.add_parser("sync-handoff", help="Record a persisted edit or session result")
+    sync.add_argument("project")
+    sync.add_argument("--task", required=True)
+    change = sync.add_mutually_exclusive_group(required=True)
+    change.add_argument("--file")
+    change.add_argument("--result", choices=("verified", "completed", "tests_failed", "in_review"))
+    gate = commands.add_parser("review-gate", help="Evaluate candidate paths supplied as a JSON array on stdin")
+    gate.add_argument("project")
+    gate.add_argument("--verified", action="store_true", help="The runtime verified the candidate")
     for command in (start, end):
         command.add_argument("project")
         command.add_argument("--workspace", type=Path)
         command.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     start.add_argument("--keyword", action="append", default=[])
+    start.add_argument("--keyword-stdin", action="store_true", help="Use the request on stdin to match memory")
+    start.add_argument("--handoff-task", help="Load only the handoff owned by this task")
     start.add_argument("--max-tokens", type=int)
     end.add_argument("--mode", type=workflow_profile, choices=PROFILES)
     end.add_argument("--require-handoff", action="store_true")
@@ -180,19 +237,33 @@ def main() -> int:
     if args.action == "start" and args.max_tokens is not None and args.max_tokens < 1:
         parser.error("--max-tokens must be positive")
     try:
-        project = project_directory(args.project)
+        root = args.runtime_root
+        if not root.is_absolute() or root.resolve() != root:
+            raise ValueError("The runtime records path must be absolute and without redirects")
+        project = project_directory(args.project, root=root)
+        if args.action == "review-gate":
+            paths = json.load(sys.stdin)
+            if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
+                raise ValueError("Send a JSON array of candidate file paths")
+            print(json.dumps(decision_for(change_paths(paths), workflow_profile(root=root), self_check=args.verified)))
+            return 0
+        if args.action == "sync-handoff":
+            sync_handoff(project, args.task, args.file, args.result)
+            return 0
         if args.action == "handoff":
             path = project / "handoff.md"
             payload = render_handoff(args.task, args.state, args.note, args.files, args.next_action)
             project.mkdir(parents=True, exist_ok=True)
             replace_record(path, read_record(path), payload)
             return 0
-        profile = workflow_profile(args.profile)
+        profile = workflow_profile(args.profile, root=root)
         if args.action == "finish":
             args.mode = args.mode or profile
             return finish(args, project)
         sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-        print(context_pack(project, args.workspace, args.keyword, args.max_tokens, guide=True, profile=profile))
+        terms = [*args.keyword, sys.stdin.read()] if args.keyword_stdin else args.keyword
+        print(context_pack(project, args.workspace, terms, args.max_tokens, guide=True, profile=profile,
+                           handoff_task=args.handoff_task))
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"{error}\n")
     return 0

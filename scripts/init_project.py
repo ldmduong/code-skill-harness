@@ -15,9 +15,9 @@ RECORDS = ("memory", "code-review", "handoff")
 PROFILES = ("lite", "full")
 
 
-def workflow_profile(requested: str | None = None) -> str:
+def workflow_profile(requested: str | None = None, *, root: Path = HARNESS_ROOT) -> str:
     if requested is None:
-        marker = HARNESS_ROOT / "profile"
+        marker = root / "profile"
         try:
             requested = marker.read_text(encoding="utf-8").strip()
         except FileNotFoundError:
@@ -28,7 +28,7 @@ def workflow_profile(requested: str | None = None) -> str:
     return profile
 
 
-def project_directory(slug: str) -> Path:
+def project_directory(slug: str, *, root: Path = HARNESS_ROOT) -> Path:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", slug):
         raise ValueError(
             "project must start with a lowercase letter or digit and use only "
@@ -37,7 +37,7 @@ def project_directory(slug: str) -> Path:
     if re.fullmatch(r"con|prn|aux|nul|com[0-9]|lpt[0-9]", slug):
         raise ValueError("project uses a reserved Windows name")
 
-    project_dir = HARNESS_ROOT / "projects" / slug
+    project_dir = root / "projects" / slug
     if project_dir.resolve() != project_dir:
         raise ValueError("the project path must stay under projects/ without redirects")
     return project_dir

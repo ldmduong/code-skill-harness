@@ -1,35 +1,36 @@
 # Skill-harness
 
-### Before you write
+## Working rules
 
-Keep reusable workflows in `.agents/skills/` and project records in `projects/<project>/`. Identify the target from the request or current task in handoff.md and follow that repository's `AGENTS.md` and conventions. Use an applicable linked plan as the source of truth. A self-contained request can supply its own acceptance criteria.
+- Keep workflows in `.agents/skills/` and records in `projects/<project>/`. Find the target in the request or active `handoff.md` and follow its `AGENTS.md` and conventions. The applicable linked plan defines scope and acceptance. A self-contained request can supply both.
+- Read affected ranges and trace callers, tests, fixtures, config, exports, and stored data. Check for breakage, data loss, and exposure. Fix root causes.
+- Make the smallest complete change. Prefer project code, then standard or platform APIs, then installed dependencies. Preserve unrelated work, compatibility, data formats, boundary validation, error handling, security, accessibility, and required hardware calibration.
+- Update affected callers and run relevant checks. Add a focused test or assertion for new behavior they miss. Mark shortcuts as `shortcut: <limit>, <when to upgrade>`.
 
-Read affected symbols and relevant ranges first. Trace callers, tests, fixtures, configuration, exports, and stored formats the change touches. Check for broken callers, data loss, and exposure. For bugs, find all callers and fix the root cause once.
+## Skill routing
 
-### Make the smallest complete change
+Honor explicit skill requests. Otherwise route by outcome and open `.agents/skills/<name>/SKILL.md`. Implementation starts with `implement-task`. Load specialists and reference sections when their step needs them.
 
-- Reuse project code, then standard library or platform features, then installed dependencies. Prefer deletion and the smallest readable change that covers the requested behavior and edge cases. Add dependencies and abstractions only when required.
-- Preserve unrelated work, existing interfaces, data formats, trust-boundary validation, error handling, security, accessibility, and required hardware calibration. Update affected callers and checks.
-- Run the repository's checks. Add a focused test or assertion for new nontrivial behavior that existing checks miss. Document known shortcuts as `shortcut: <the limit>, <when to upgrade>`.
+| Outcome | Skill |
+| --- | --- |
+| Implement, fix, refactor, resume, or address findings | `implement-task` |
+| Trace or explain code | `read-code` |
+| Review code or a diff | `review-code` |
+| Requested or required security audit | `security-review` |
+| Architecture or data flow | `system-design` |
+| APIs, business logic, or data | `backend` |
+| Infrastructure, deployment, or CI | `devops` |
+| UI design / visual theme / standalone HTML | `frontend-design` / `theme-factory` / `web-artifacts-builder` |
+| Browser testing | `webapp-testing` |
+| MCP server | `mcp-builder` |
+| Draft docs / teach with hints | `doc-coauthoring` / `guided-learning` |
+| Benchmark harness workflows | `eval-harness` |
 
-## Roles and workflow
+## Workflow and records
 
-Use [implement-task](.agents/skills/implement-task/SKILL.md) for implementation and its review gate to select Lite or Full. For standalone requests, use the relevant skill directly. Open only the skills and references the task calls for. The [Full Workflow role map](.agents/skills/implement-task/references/full-workflow.md#roles) covers the Orchestrator, Designer, Coder, and Reviewer.
+- Use the Review Gate to select Lite or Full. In Lite, handle up to five ordinary files in one pass. Apply matching memory, make the change, test, and check the diff. Routine review covers affected security controls.
+- Default to one session for up to five files unless an independent check is needed. From six files, delegate only where it helps. Use authorized subagents and pass relevant evidence. [Full roles](.agents/skills/implement-task/references/full-workflow.md#roles)
+- Track continuations, changes to four or more files, and formal reviews. Save a handoff only for unfinished work. Add only verified, reusable memory. [Record guide](.agents/skills/implement-task/references/project-records.md)
+- Reuse the context pack. Open only missing or changed ranges.
 
-- For a small, low-risk task, use any memory returned by the gate, edit, test, inspect the diff, and report in chat.
-- In Lite, use one pass for up to five ordinary files. Track work for a continuation, at least four files, or formal review. See the [rolling handoff example](.agents/skills/implement-task/references/project-records.md#session-handoff) when tracking.
-
-Default to one session. For up to five affected files, the main agent handles all roles unless an independent cross-check is needed. From six files, delegate only a role that benefits from separate work. Use authorized subagents and pass only relevant scope and evidence.
-
-Use [security-review](.agents/skills/security-review/SKILL.md) for a dedicated audit requested by the user or required by the repository. Routine review checks the affected security controls in the diff.
-
-## Track project work
-
-Open the [project records guide](.agents/skills/implement-task/references/project-records.md) when saving or verifying records. Write a handoff only for unfinished work and store only verified, reusable observations in memory.
-
-Reuse code, diffs, and memory entries already in the current context pack. Never repeat a read of an included range or entry, or open all of `memory.md` after the pack. Read only specific missing sections or lines. Refresh the affected range if its source changed since the pack.
-
-## Maintain skills and report results
-
-- Write skill instructions in English. Start each `SKILL.md` with YAML `name` matching its folder and a trigger-only `description`, under 35 words combined. Validate metadata and local links after edits.
-- Reply in the user's language. Lead with the outcome, actual checks, and material gaps.
+Write skills in English with matching YAML `name` and a trigger-only `description` under 35 words combined. Validate metadata and links. Report the outcome, checks, and gaps in the user's language.

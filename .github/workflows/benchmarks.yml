@@ -1,0 +1,62 @@
+name: Benchmark controls
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'benchmarks/**'
+      - 'scripts/**'
+      - '.agents/skills/**'
+      - 'tests/test_benchmark_runner.py'
+      - 'tests/test_swebench.py'
+      - '.github/workflows/benchmarks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'benchmarks/**'
+      - 'scripts/**'
+      - '.agents/skills/**'
+      - 'tests/test_benchmark_runner.py'
+      - 'tests/test_swebench.py'
+      - '.github/workflows/benchmarks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -B benchmarks/run.py self-check --output benchmark-controls.json
+      - run: python -B -m unittest discover -s tests -p 'test_*bench*.py'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-controls
+          path: benchmark-controls.json
+
+  swebench-gold:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install swebench==5.0.2
+      - run: python -B benchmarks/swe_eval.py gold --output swebench-gold
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swebench-gold
+          path: swebench-gold/

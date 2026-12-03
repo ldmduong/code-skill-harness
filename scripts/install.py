@@ -4,10 +4,13 @@
 import argparse
 from pathlib import Path
 import re
+import shlex
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 from init_project import PROFILES, workflow_profile
+from verify_records import git, git_root
 
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -149,17 +152,78 @@ def install(project: Path, profile: str | None = None) -> None:
     print(f"Created {len(additions)} files and appended {len(appends)} instruction blocks.")
 
 
+def register_runtime(project: Path) -> None:
+    try:
+        root = git_root(project)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return
+    if root != project or SOURCE.is_relative_to(project):
+        return
+    git(root, "config", "--local", "--replace-all", "skillharness.source", SOURCE.as_posix())
+    print("Registered Skill-harness for automatic runtime discovery in this Git checkout.")
+
+
+def record_hook(harness: Path, directory: Path) -> tuple[Path, str, bytes]:
+    root = git_root(directory)
+    verifier = (harness / "scripts" / "verify_records.py").relative_to(root)
+    command = f"{shlex.quote(Path(sys.executable).as_posix())} -B {shlex.quote(verifier.as_posix())} --staged"
+    try:
+        git(root, "config", "--get", "core.hooksPath")
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1:
+            raise
+    else:
+        raise ValueError(f"core.hooksPath is configured. Add this check to your pre-commit hook:\n{command}")
+
+    hook = Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit")
+                .decode().rstrip("\r\n"))
+    git_dir = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+                   .decode().rstrip("\r\n")).resolve()
+    if hook.parent.resolve() != git_dir / "hooks":
+        raise ValueError("The Git hooks directory points outside the default location.")
+    contents = f"#!/bin/sh\nexec {command}\n".encode("utf-8")
+    if hook.is_symlink() or (hook.exists() and (not hook.is_file() or hook.read_bytes() != contents)):
+        raise ValueError(f"Existing pre-commit hook kept. Add this check to it:\n{command}")
+    return hook, command, contents
+
+
+def install_record_hook(hook: Path, command: str, contents: bytes) -> None:
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with hook.open("xb") as file:
+            file.write(contents)
+    except FileExistsError:
+        if hook.is_symlink() or not hook.is_file() or hook.read_bytes() != contents:
+            raise ValueError(f"Existing pre-commit hook kept. Add this check to it:\n{command}")
+    hook.chmod(hook.stat().st_mode | 0o111)
+    print(f"Record verification hook ready at {hook}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path, help="Existing target project directory")
+    parser.add_argument("project", type=Path, nargs="?", help="Existing target project directory")
     parser.add_argument("--profile", type=workflow_profile, choices=PROFILES,
                         help="Set the default workflow on installation")
+    parser.add_argument("--hook", action="store_true",
+                        help="Install the optional pre-commit hook. Omit the project to add only the hook here.")
     args = parser.parse_args()
+    if args.project is None and (not args.hook or args.profile is not None):
+        parser.error("provide a project directory or use --hook on its own")
     try:
-        project = args.project.resolve()
-        if not project.is_dir():
+        project = args.project.resolve() if args.project is not None else None
+        if project is not None and not project.is_dir():
             raise ValueError("project must be an existing directory")
-        install(project, args.profile)
+        hook = None
+        if args.hook:
+            harness = project / INSTALL_DIR if project is not None else SOURCE
+            hook = record_hook(harness, project or SOURCE)
+        if project is not None:
+            install(project, args.profile)
+            register_runtime(project)
+        if hook is not None:
+            install_record_hook(*hook)
+    except subprocess.CalledProcessError:
+        parser.exit(1, "Could not find the Git repository or its hooks directory.\n")
     except (OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f"Could not install Code Skill Harness: {error}\n")
 

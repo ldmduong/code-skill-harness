@@ -5,7 +5,7 @@ description: Use when asked to implement a project task, pick the next task, res
 
 # Implement a Task
 
-Handle one task under the [one-session rule](../../../AGENTS.md#roles-and-workflow).
+Handle one task under the [one-session rule](../../../AGENTS.md#workflow-and-records).
 
 Confirm the target and acceptance criteria from the applicable plan or request. Run the review gate before loading context or initializing records. For tracked work, load the [context pack](references/project-records.md#start-with-a-context-pack) when existing records can inform the task. Honor any pending review round.
 
