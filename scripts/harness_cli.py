@@ -15,7 +15,7 @@ from context_pack import handoff_sections, context_pack, target_workspace
 from init_project import PROFILES, project_directory, workflow_profile
 from prune_memory import DEFAULT_MAX_LINES, prune, read_record, replace_record
 from verify_records import (
-    HANDOFF_LIMIT, ROLLING_HANDOFF, contains_secret, field, markdown_lines,
+    ROLLING_HANDOFF, contains_secret, field, handoff_size_error, markdown_lines,
     meaningful, memory_notes, sections, verify_project,
 )
 
@@ -48,8 +48,9 @@ def render_handoff(task: str, state: str, note: str, files: str, next_action: st
         f"## Work completed\n- {note.strip()}\n\n## Files\n- {files.strip()}\n\n"
         f"## Next action\n- {next_action.strip()}\n"
     ).encode("utf-8")
-    if len(record) >= HANDOFF_LIMIT:
-        raise ValueError(f"Shorten the handoff to under {HANDOFF_LIMIT} UTF-8 bytes ({len(record)} bytes)")
+    size_error = handoff_size_error(len(record))
+    if size_error:
+        raise ValueError(size_error)
     return record
 
 
@@ -160,10 +161,10 @@ def main() -> int:
     for command in (start, end):
         command.add_argument("project")
         command.add_argument("--workspace", type=Path)
-        command.add_argument("--profile", choices=PROFILES)
+        command.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     start.add_argument("--keyword", action="append", default=[])
     start.add_argument("--max-tokens", type=int)
-    end.add_argument("--mode", choices=("full", "fast-track"))
+    end.add_argument("--mode", type=workflow_profile, choices=PROFILES)
     end.add_argument("--require-handoff", action="store_true")
     end.add_argument("--memory-updated", action="store_true")
     end.add_argument("--records-only", action="store_true", help="Verify records after tests already ran")
@@ -188,7 +189,7 @@ def main() -> int:
             return 0
         profile = workflow_profile(args.profile)
         if args.action == "finish":
-            args.mode = args.mode or ("fast-track" if profile == "lite" else "full")
+            args.mode = args.mode or profile
             return finish(args, project)
         sys.stdout.reconfigure(encoding="utf-8", newline="\n")
         print(context_pack(project, args.workspace, args.keyword, args.max_tokens, guide=True, profile=profile))

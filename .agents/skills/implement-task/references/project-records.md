@@ -10,11 +10,13 @@ Keep records under `projects/<project>/`. Use the request and the target reposit
 
 ### Start with a context pack
 
-Run [`python scripts/harness_cli.py start <project>`](../../../../scripts/harness_cli.py) only when a tracked task needs saved context. Confirm that the handoff matches the task before using it. A completed rolling handoff cannot resume a task. Read missing details by heading or line range. Pass `--workspace` when targeting an external repository. Lite caps its pack at 350 UTF-8 bytes and inlines fewer than 60 code lines. Standard can use `--max-tokens 800` on resume. The gate can supply matching memory directly for small tasks.
+Run [`python scripts/harness_cli.py start <project>`](../../../../scripts/harness_cli.py) only when a tracked task needs saved context. Confirm that the handoff matches the task before using it. A completed rolling handoff cannot resume a task. Read missing details by heading or line range. Pass `--workspace` when targeting an external repository. Lite caps its pack at 350 UTF-8 bytes and inlines fewer than 60 code lines. Full can use `--max-tokens 800` on resume. The gate can supply matching memory directly for small tasks.
 
 ### Session handoff
 
 Save a rolling handoff after making the first meaningful changes and **before** starting tests or review. Save again when the next action changes or when pausing. Use one short sentence per field. The writer replaces the previous record atomically and checks that it is under 400 UTF-8 bytes.
+
+If it is too large, the CLI reports the current size and the minimum bytes to cut. Shorten **Work completed** first and remove details available in the plan, diff, or review record. Keep the full paths of files needed to resume and a concrete **Next action**. Retry with the revised text. The CLI keeps the previous handoff when size validation fails.
 
 ```sh
 python scripts/harness_cli.py handoff my-app --task RESTART --note "Restart handler is fixed." --files "src/game.py, tests/test_game.py" --next "Run the restart tests and inspect the diff."
@@ -24,7 +26,7 @@ Use `--state blocked` for an explicit blocker or `--state in_review` for a pendi
 
 ### Verify project records
 
-Run tests directly against the target repository. For a finished tracked Fast-track task, use `python scripts/harness_cli.py finish <project> --mode fast-track --records-only --summary "Restart fixed and tests passed."`. For formal review use `--mode full`. The CLI overwrites the completed handoff with the latest summary and marks it done. At a pause, use `--records-only --require-handoff` to verify the unfinished handoff after saving it. Add `--memory-updated` only when you saved reusable notes. A pass-through task reports in chat and skips record commands.
+Run tests directly against the target repository. For a finished tracked Lite task, use `python scripts/harness_cli.py finish <project> --mode lite --records-only --summary "Restart fixed and tests passed."`. For formal review use `--mode full`. The CLI overwrites the completed handoff with the latest summary and marks it done. At a pause, use `--records-only --require-handoff` to verify the unfinished handoff after saving it. Add `--memory-updated` only when you saved reusable notes. A pass-through task reports in chat and skips record commands.
 
 To write records together, run `python scripts/harness_cli.py finish <project> --records-only --handoff "$handoff" --review "$review" --memory "$note"`, passing Markdown text in each variable. Pass the full rolling handoff and full review document, including existing findings and rounds. Pass a new reusable note to `--memory`, which appends it and can be repeated. The command validates the proposed records before writing them. Use `--test-command "python -m unittest"` in place of `--records-only` when finish should run the tests.
 

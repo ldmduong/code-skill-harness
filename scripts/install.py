@@ -7,7 +7,7 @@ import re
 import sys
 
 sys.dont_write_bytecode = True
-from init_project import PROFILES
+from init_project import PROFILES, workflow_profile
 
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -82,7 +82,7 @@ def skill_adapter(skill: Path) -> bytes:
     ).encode()
 
 
-def install(project: Path, profile: str = "standard") -> None:
+def install(project: Path, profile: str | None = None) -> None:
     installed_root = project / INSTALL_DIR
     if project == SOURCE or SOURCE in installed_root.parents:
         raise ValueError("use a target project outside the harness source")
@@ -94,8 +94,10 @@ def install(project: Path, profile: str = "standard") -> None:
     additions = {}
     appends = {}
     marker = destination(project, Path(INSTALL_DIR) / "profile")
-    if profile == "lite" and not marker.exists():
-        additions[marker] = b"lite\n"
+    if profile is not None and not marker.exists():
+        additions[marker] = f"{profile}\n".encode("utf-8")
+    elif profile is not None and workflow_profile(marker.read_text(encoding="utf-8").strip()) != profile:
+        raise ValueError(f"Project already has a workflow. Use --profile {profile} on task commands.")
     for source in payload:
         relative = Path(INSTALL_DIR) / source.relative_to(SOURCE)
         path = destination(project, relative)
@@ -150,8 +152,8 @@ def install(project: Path, profile: str = "standard") -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Existing target project directory")
-    parser.add_argument("--profile", choices=PROFILES, default="standard",
-                        help="Install Lite defaults for this project")
+    parser.add_argument("--profile", type=workflow_profile, choices=PROFILES,
+                        help="Set the default workflow on installation")
     args = parser.parse_args()
     try:
         project = args.project.resolve()

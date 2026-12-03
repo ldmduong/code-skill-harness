@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
 from install import INSTALL_DIR
 from prune_memory import read_record
-from review_gate import MAX_FAST_TRACK_FILES
+from review_gate import TRACKING_FILES
 from verify_records import (
     ROLLING_HANDOFF, STATES, contains_secret, field, git, markdown_lines, meaningful,
     memory_notes, sections,
@@ -20,7 +20,7 @@ from verify_records import (
 
 
 DEFAULT_BUDGET = 600
-FAST_TRACK_BUDGET = 350
+LITE_BUDGET = 350
 AUTO_MEMORY_BUDGET = 800
 MAX_BUDGET = 1000
 INLINE_LINE_LIMIT = 120
@@ -318,7 +318,7 @@ def context_pack(
 ) -> str:
     lite = workflow_profile(profile) == "lite"
     if lite:
-        max_tokens = min(max_tokens or FAST_TRACK_BUDGET, FAST_TRACK_BUDGET)
+        max_tokens = min(max_tokens or LITE_BUDGET, LITE_BUDGET)
     saved_memory = (read_record(project / "memory.md") or b"").decode("utf-8-sig")
     rolling = read_record(project / "handoff.md") or b""
     is_rolling = rolling.startswith(ROLLING_HANDOFF.encode())
@@ -339,11 +339,11 @@ def context_pack(
     changes = status(workspace)
     pending = state in PAUSED_STATES
     budget = min(MAX_BUDGET, max_tokens if max_tokens is not None else DEFAULT_BUDGET)
-    expanded = budget > FAST_TRACK_BUDGET and (
-        max_tokens is not None or pending or len(changes or ()) > MAX_FAST_TRACK_FILES
+    expanded = budget > LITE_BUDGET and (
+        max_tokens is not None or pending or len(changes or ()) >= TRACKING_FILES
     )
     if not expanded:
-        budget = min(budget, FAST_TRACK_BUDGET)
+        budget = min(budget, LITE_BUDGET)
     guidance = "Read records only for missing details.\n"
     if guide and budget > len(guidance) + 60:
         budget -= len(guidance)
@@ -463,7 +463,7 @@ def context_pack(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", help="Project slug, for example my-app")
-    parser.add_argument("--profile", choices=PROFILES)
+    parser.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     parser.add_argument("--workspace", type=Path, help="Override the target workspace")
     parser.add_argument("--keyword", action="append", default=[], help="Override memory search terms (repeatable)")
     parser.add_argument(

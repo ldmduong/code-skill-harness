@@ -14,10 +14,10 @@ Read affected symbols and relevant ranges first. Trace callers, tests, fixtures,
 
 ## Roles and workflow
 
-Use [implement-task](.agents/skills/implement-task/SKILL.md) for implementation and its review gate to select Fast-track or Full Workflow. For standalone requests, use the relevant skill directly. Open only the skills and references the task calls for. The [Full Workflow role map](.agents/skills/implement-task/references/full-workflow.md#roles) covers the Orchestrator, Designer, Coder, and Reviewer.
+Use [implement-task](.agents/skills/implement-task/SKILL.md) for implementation and its review gate to select Lite or Full. For standalone requests, use the relevant skill directly. Open only the skills and references the task calls for. The [Full Workflow role map](.agents/skills/implement-task/references/full-workflow.md#roles) covers the Orchestrator, Designer, Coder, and Reviewer.
 
 - For a small, low-risk task, use any memory returned by the gate, edit, test, inspect the diff, and report in chat.
-- With the Lite profile, use one pass for up to five ordinary files. Track work for a continuation, at least four files, or formal review. See the [rolling handoff example](.agents/skills/implement-task/references/project-records.md#session-handoff) when tracking.
+- In Lite, use one pass for up to five ordinary files. Track work for a continuation, at least four files, or formal review. See the [rolling handoff example](.agents/skills/implement-task/references/project-records.md#session-handoff) when tracking.
 
 Default to one session. For up to five affected files, the main agent handles all roles unless an independent cross-check is needed. From six files, delegate only a role that benefits from separate work. Use authorized subagents and pass only relevant scope and evidence.
 

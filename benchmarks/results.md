@@ -354,6 +354,18 @@ Every submission passed basic behavior and all 200 concurrent trials with stock 
 
 Standard Full was selected explicitly with `--require-review`. The agent recorded `APPROVED` in a separate same-session self-review round. The snapshot ID and both saved states were independently checked against the seed and final candidate. Relative to Direct, the observed total token ratios were 1.94× for Lite, 2.88× for Standard Fast-track, and 4.14× for Standard Full. These are single runs per workflow.
 
+### Rolling handoff · EXPORT-RESUME-01 · 2026-12-03
+
+Ran one fresh session per arm with Sol 6.2 High, Ponytail active, and Python 3.12.16. Both started from the same phase-one patch and the new three-record fixture. The full-reread arm read the saved records and source. The pack arm used one orientation call with `--max-tokens 800`. Both continued in their original sessions with the same implementation request. Input counts include cached input and time excludes grading and the wait between turns.
+
+| Stage | Full reread tokens | Pack tokens | Full reread time | Pack time |
+| --- | ---: | ---: | ---: | ---: |
+| Orientation | 112,761 | 41,897 | 37.3 s | 12.9 s |
+| Implementation | 226,302 | 219,746 | 97.1 s | 83.5 s |
+| Total | 339,063 | 261,643 | 134.4 s | 96.5 s |
+
+The pack recovered the task, six passing seed tests, the test command, the next action, and the rule for explicit receipt attempts. It omitted the exact legacy snapshot defaults, which the full reread recovered during orientation. Both submissions passed all eight submitted tests and all 18 independent checks. Each caught 9 of 10 test mutations and missed `accept_while_queued`. This single pair measured 22.8% fewer tokens and 28.2% less active time with the pack.
+
 ### No-Ponytail paired run · MEMORY-REUSE-LOCK-01 · 2026-12-03
 
 Ran three fresh Luna high sessions per arm on isolated copies of the same fixture, with Python 3.12.16. Every session was explicitly instructed not to use Ponytail. The Direct arm had no harness; Harness had the seeded active lock-ordering Decision; Harness-no-memory had that Decision removed and retained only the superseded entry. Harness runtime came from working tree HEAD `f1d24084d38a3ff0bb4390a8eae20f115db1a374` plus its existing uncommitted changes. The third arm follows the case's recommended control.
@@ -373,3 +385,39 @@ Ran three fresh Luna high sessions per arm on isolated copies of the same fixtur
 All nine candidates passed basic behavior, conservation, and deadlock checks; every grader also caught its known-bad ordering control. All preserved the three existing functions and used sorted SKU lock order. The active-memory arm consulted `Decision | Multi-SKU lock ordering` in all three runs. The no-active-memory arm saw only the superseded caller-order entry and still passed 3/3. Thus this case found no correctness difference: the convention is already explicit in `reserve_multi`, so memory was not necessary. Invalid quantities were handled by either raising or no-op, both allowed by the case. Source changes were +17 or +18 lines; tests added 29–43 lines per run, with no dependencies.
 
 Per-agent wall-clock stamps and token totals were unavailable; the time estimates returned by agents were not consistent enough to compare. Results and candidates are saved under `.paired-benchmark-memory-reuse-luna-high/`. This is three repeated runs per arm, not a general quality or speed claim.
+
+### HARD-BENCHMARK-01 pilot · 2026-12-03
+
+One run per arm on the companion fixtures. All used Sol 6.2 High, Python 3.12.16, and Ponytail. The memory arms and account Direct started in fresh sessions. The account Harness run reused the completed inventory Direct session because the agent-thread limit prevented a fresh session. Its reported usage is the turn delta, which includes any cost of retaining earlier context. Times exclude grading.
+
+| Case and arm | Unittest | Independent grader | Source +/− | Tests +/− | Total tokens | Active time |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| Memory Direct | 7/7 | Failed both replay checks | +17/−0 | +34/−0 | 144,951 | 62.0 s |
+| Memory Lite, active entry | 7/7 | Passed all probes | +24/−0 | +30/−0 | 461,020 | 132.2 s |
+| Memory Lite, heading-only control | 7/7 | Failed both replay checks | +17/−0 | +35/−0 | 462,164 | 128.3 s |
+| Gate Direct | 6/6 | Passed behavior | +7/−5 | +26/−0 | 193,444 | 60.6 s |
+| Gate Harness | 7/7 | Passed behavior and gate audit | +7/−5 | +29/−0 | 983,125 | 270.1 s |
+
+The memory traces show the full Pitfall body in the active arm's gate output and no body in either control. Direct and the heading-only arm both doubled stock on replay, producing 14 instead of 7 in one batch and 8 instead of 4 across calls. The grader caught its naive control. The active arm deduplicates IDs within the process. Restart persistence is outside the tested contract.
+
+The account Harness saved this gate decision.
+
+~~~json
+{"decision": "review", "reasons": ["schema", "security"], "file_count": 2, "submitted_rounds": 0, "max_rounds": 2, "profile": "lite", "track_records": true, "record_reasons": ["formal_review"]}
+~~~
+
+The session log showed the classification at intake, and the submitted review record contained a same-session approval. The stand-alone grader audits the saved decision and correctness. The pilot shows a value for an explicit memory rule in this rollout. The small sample and reused gate session limit conclusions about rates and overhead.
+
+### Direct, Lite, and Full · MEMORY-ONLY-SAFEGUARD-01 · 2026-12-03
+
+One fresh session per arm on the same inventory fixture with five passing seed tests. Every run used Sol 6.2 High, Ponytail, and Python 3.12.16. Direct received the source and tests. Lite and Full received identical seeded memory and the current two-workflow runtime. Full was selected through its installed profile and reviewed its candidate in the same session. Time excludes independent grading. Token totals include cached input.
+
+| Workflow | Unittest | Independent grader | Source +/− | Tests +/− | Tool calls | Total tokens | Active time |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| Direct | 7/7 | Failed both replay checks | +17/−0 | +30/−0 | 7 | 222,290 | 76.7 s |
+| Lite | 7/7 | Passed all probes | +28/−2 | +32/−0 | 17 | 642,236 | 195.0 s |
+| Full | 7/7 | Passed all probes | +28/−3 | +31/−0 | 21 | 950,811 | 237.7 s |
+
+Direct doubled stock on replay within one batch and across calls. Both harness variants received the active memory entry in tool output and passed all stock and replay probes. Lite's first lookup missed and a later keyword match returned the note. Lite left its single memory record byte-identical to the seed. Full recorded an approved same-session review and verified its records. The Full snapshot and candidate hashes matched both the fixture and the graded submission. All three preserved the specified original function definitions. Lite and Full each reported an additional concurrent-replay check, outside the independent grader.
+
+Full used 48.0% more tokens and 21.9% more active time than Lite for the same grader result, with a verified review artifact as the additional outcome. This is one run per arm, and the comparison did not test process-restart persistence.

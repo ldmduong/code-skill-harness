@@ -4,11 +4,11 @@ A Markdown-based workflow for Codex, Claude Code, Google Antigravity, and GitHub
 
 ## Install into a project
 
-Install once with Git and Python 3.10 or newer. This PowerShell example installs Lite into an existing project.
+Install once with Git and Python 3.10 or newer. This PowerShell example installs the harness into an existing project.
 
 ```powershell
 git clone https://github.com/ldmduong/code-skill-harness.git "D:\code-skill-harness"
-python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame" --profile lite
+python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame"
 ```
 
 Open the project in your coding agent. Two prompts cover everyday use.
@@ -36,7 +36,9 @@ You can also open the harness checkout as your workspace. Include the project na
 
 ## Workflow
 
-Lite handles ordinary work in one pass. Small tasks can use a matching memory note and finish with tests and a diff check. The agent uses the rolling handoff for tracked work and escalates to Standard Full Workflow when the change needs formal review. [Task workflow](.agents/skills/implement-task/SKILL.md) · [Review Gate](.agents/skills/implement-task/references/review-gate.md)
+Lite is the default and handles ordinary work in one pass. Small tasks can use a matching memory note and finish with tests and a diff check. The agent uses the rolling handoff for tracked work and escalates to Full when the change needs formal review. [Task workflow](.agents/skills/implement-task/SKILL.md) · [Review Gate](.agents/skills/implement-task/references/review-gate.md)
+
+Ask for **Full** when you need formal review for a task, or install with `--profile full` to make it the project default.
 
 ## Project records
 

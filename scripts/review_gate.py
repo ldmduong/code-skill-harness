@@ -11,8 +11,8 @@ from init_project import PROFILES, project_directory, workflow_profile
 
 
 MAX_ROUNDS = 2
-MAX_FAST_TRACK_FILES = 3
-LITE_FAST_TRACK_FILES = 5
+MAX_LITE_FILES = 5
+TRACKING_FILES = 4
 REQUIRED_KINDS = ("data", "schema", "architecture", "security", "infra", "concurrency")
 SELF_CHECK_KINDS = ("logic", "api")
 LIGHTWEIGHT_KINDS = ("docs", "typo", "format")
@@ -40,7 +40,7 @@ def project_context(
     reasons = []
     if resume or matching_handoff(project, task):
         reasons.append("resume")
-    if len(paths) >= 4:
+    if len(paths) >= TRACKING_FILES:
         reasons.append("multiple_files")
     return reasons, context
 
@@ -48,7 +48,7 @@ def project_context(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", help="Workspace-relative paths changed by the task")
-    parser.add_argument("--profile", choices=PROFILES)
+    parser.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     parser.add_argument("--project", help="Check whether the task needs project records")
     parser.add_argument("--keyword", action="append", default=[], help="Current task or module terms")
     parser.add_argument("--resume", action="store_true", help="Resume the same task from a previous session")
@@ -86,9 +86,9 @@ def main() -> int:
         parser.error(str(error))
     kinds = set(args.kind)
     reasons = [kind for kind in REQUIRED_KINDS if kind in kinds]
-    if len(paths) > (LITE_FAST_TRACK_FILES if profile == "lite" else MAX_FAST_TRACK_FILES):
+    if len(paths) > MAX_LITE_FILES:
         reasons.append("multiple_files")
-    if args.require_review or args.submitted_rounds:
+    if profile == "full" or args.require_review or args.submitted_rounds:
         reasons.append("formal_review_required")
 
     if not reasons:
@@ -110,6 +110,7 @@ def main() -> int:
         decision = "review" if reasons else "lightweight"
     result = {
         "decision": decision,
+        "workflow": "lite" if decision == "lightweight" else "full",
         "reasons": reasons,
         "file_count": len(paths),
         "submitted_rounds": args.submitted_rounds,

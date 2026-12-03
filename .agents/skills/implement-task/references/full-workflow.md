@@ -22,7 +22,7 @@ todo -> in_progress -> in_review -> done
 Any active state may be blocked with a reason and a condition for resuming.
 ```
 
-In the full workflow, keep a task in `in_review` while a matching review is pending. Set it to `done` only after the reviewed candidate and the current task changes match, required checks pass, and the matching review is `APPROVED`. A tracked Fast-track task moves from `in_progress` to `done` after the same-session checks pass and the acceptance criteria are met.
+In the full workflow, keep a task in `in_review` while a matching review is pending. Set it to `done` only after the reviewed candidate and the current task changes match, required checks pass, and the matching review is `APPROVED`. A tracked Lite task moves from `in_progress` to `done` after the same-session checks pass and the acceptance criteria are met.
 
 ## Task loop and stop conditions
 

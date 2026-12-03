@@ -9,7 +9,7 @@ import sys
 
 # Keep verification read-only even when importing the shared path validator.
 sys.dont_write_bytecode = True
-from init_project import HARNESS_ROOT, TEMPLATES_DIR, project_directory
+from init_project import HARNESS_ROOT, PROFILES, TEMPLATES_DIR, project_directory, workflow_profile
 
 
 STATES = {"todo", "in_progress", "in_review", "changes_requested", "blocked", "done"}
@@ -61,6 +61,16 @@ def markdown_lines(text: str) -> list[str]:
 MEMORY_DIVIDER = "## Reusable notes"
 ROLLING_HANDOFF = "# Rolling Handoff"
 HANDOFF_LIMIT = 400
+
+
+def handoff_size_error(size: int) -> str:
+    maximum = HANDOFF_LIMIT - 1
+    if size <= maximum:
+        return ""
+    return (
+        f"handoff.md: {size} UTF-8 bytes with a maximum of {maximum}. Cut at least {size - maximum} bytes. "
+        "Shorten Work completed first, remove redundant context, and keep essential file paths and the exact Next action."
+    )
 
 
 def split_memory(text: str) -> tuple[str, str]:
@@ -147,8 +157,9 @@ def validate_records(texts: dict[str, str], *, require_handoff: bool = False) ->
         handoff_task = field(lines, "Current task")
         state = field(lines, "State").lower()
         if lines and lines[0] == ROLLING_HANDOFF:
-            if len(texts["handoff.md"].encode("utf-8")) >= HANDOFF_LIMIT:
-                errors.append("handoff.md: rolling handoff must be under 400 UTF-8 bytes")
+            size_error = handoff_size_error(len(texts["handoff.md"].encode("utf-8")))
+            if size_error:
+                errors.append(size_error)
             handoff_sections = sections(lines)
             for heading in ("Work completed", "Files", "Next action"):
                 if not any(map(meaningful, handoff_sections.get(heading, []))):
@@ -263,7 +274,7 @@ def verify_git(base: str | None) -> tuple[int, list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", nargs="?", help="Project slug for session verification")
-    parser.add_argument("--mode", choices=("full", "fast-track"))
+    parser.add_argument("--mode", type=workflow_profile, choices=PROFILES)
     parser.add_argument("--require-handoff", action="store_true", help="The session ended with unfinished work")
     git_mode = parser.add_mutually_exclusive_group()
     git_mode.add_argument("--staged", action="store_true", help="Verify changed records in the Git index")
@@ -283,9 +294,9 @@ def main() -> int:
             parser.error("provide a project, --staged, or --base")
         try:
             project = project_directory(args.project)
+            mode = args.mode or workflow_profile()
         except (ValueError, OSError, RuntimeError) as error:
             parser.error(str(error))
-        mode = args.mode or "full"
         if (mode == "full" or args.require_handoff) and not project.is_dir():
             parser.error("project directory does not exist")
         count, errors = verify_project(project, full=(mode == "full"), require_handoff=args.require_handoff)
