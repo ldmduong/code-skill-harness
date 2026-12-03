@@ -7,12 +7,15 @@ Run [`scripts/review_gate.py`](../../../../scripts/review_gate.py) from the harn
 | `logic`, `api` | Behavior or interface changes respectively |
 | `schema` or `data` | Data model or persisted format changes |
 | `architecture`, `security` | Structural design or security control changes respectively |
+| `infra` | Infrastructure changes that require formal review |
 | `docs`, `typo`, `format` | Markdown documentation, wording, or formatting only |
 
 ```sh
 python scripts/review_gate.py --kind api --self-check app.py test_app.py
 ```
 
-The gate selects `review` for four or more files, schema, architecture, or security changes, unknown scope, unclassified changes, or logic and API work without `--self-check`. Use `--require-review` when the user, repository, or task state requires formal review. When expected scope is unknown, require review until you can classify it.
+The gate selects `review` at four files in Standard or six in Lite. In either profile, it requires review for schema, architecture, security, or infrastructure changes, unknown scope, unclassified changes, or logic and API work without `--self-check`. Use `--require-review` when the user, repository, or task state requires formal review.
+
+`--project <slug>` adds record routing and returns any matched notes as `memory_context`. Match against file and module terms plus any `--keyword` terms. The response includes up to two entries within its budget and points to headings for omitted text. `track_records` turns on for a continuation, four or more affected files, or formal review. Supply `--task <id>` to match an unfinished handoff by task ID or `--resume` to identify a known continuation. Formal review uses the Standard review contract.
 
 For a change to existing core behavior, Fast-track requires verified existing tests for the affected path and its critical failures. If coverage is missing or uncertain, pass `--require-review` regardless of file count and include focused regression results in the review. When the route changes to Full Workflow, recover a verifiable starting revision or saved state for the candidate and record missing evidence.

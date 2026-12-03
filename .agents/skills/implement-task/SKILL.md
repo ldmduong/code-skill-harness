@@ -7,7 +7,7 @@ description: Use when asked to implement a project task, pick the next task, res
 
 Handle one task under the [one-session rule](../../../AGENTS.md#roles-and-workflow).
 
-For an existing project, run [`python scripts/harness_cli.py start <project>`](references/project-records.md#start-with-a-context-pack) once. Use `--max-tokens 800` on resume. Read only missing record details and honor any pending review round. Confirm the target and acceptance criteria from the applicable plan or request. Run the review gate before initializing records.
+Confirm the target and acceptance criteria from the applicable plan or request. Run the review gate before loading context or initializing records. For tracked work, run [`python scripts/harness_cli.py start <project>`](references/project-records.md#start-with-a-context-pack) when existing records can inform the task. Honor any pending review round. On a first session, initialize only the records this workflow needs.
 
 Use the pack's inline `Hot` ranges, diff, and memory entries directly. Never reread an included range or entry, or open all of `checkpoint.md` or `memory.md` after the pack. Look up only missing headings or line ranges. Refresh an affected range if it changed after packing.
 
@@ -19,16 +19,18 @@ When asked to pause, or when a client without automatic compaction reports low c
 
 From the harness root, run [`scripts/review_gate.py`](../../../scripts/review_gate.py) with Python, task paths relative to the target workspace, and `--kind` for each category, such as `docs`, `logic`, or `api`. Check planned scope before edits and actual scope when it changes or before closing Fast-track. See [gate options and examples](references/review-gate.md) for classification or escalation details.
 
+Pass `--project <slug>` to check relevant memory on the same call. Use `--keyword` for request-specific terms, `--task` for a known task ID, and `--resume` when continuing a previous session. With no associated project, assess scope and risk directly. Use the installed profile or pass `--profile lite` on each harness command when selecting Lite for this task.
+
 Use `--self-check` for low-risk logic or API work with clear automated checks. Use planned checks at intake and passing checks at close. For existing core behavior without verified coverage of the affected path and critical failures, pass `--require-review` and add focused regression checks.
 
-- `lightweight` allows Fast-track for low-risk work with clear criteria that fits in one session.
+- `lightweight` allows Fast-track for low-risk work with clear criteria that fits in one session. With `track_records: false`, use any inline `memory_context`, implement, test, inspect the diff, and report in chat. Skip `init_project.py`, `start`, record edits, and `finish`. Open a named memory section only if the gate left out a detail you need. Reuse the intake memory on the final gate check.
 - `review` requires Full Workflow.
 - `blocked` means a new submission would exceed two review rounds. Stop and [record the decision needed](references/project-records.md#session-handoff).
 
 ## Fast-track
 
-Implement, inspect the final diff, and run the relevant checks in the same pass. Skip the Designer, separate review, and snapshot. Complete only when the criteria and required checks pass. Use the [Fast-track closeout](references/project-records.md#fast-track-closeout) when tracking work, saving verified memory, or closing a handoff. Otherwise, report checks and gaps in chat.
+Implement, inspect the final diff, and run the relevant checks in the same pass. Lite supports up to five ordinary files and uses checkpoint and memory for tracked work. Use the [Fast-track closeout](references/project-records.md#fast-track-closeout) when the gate requests tracking. Complete only when the criteria and required checks pass.
 
 ## Full workflow
 
-Open the [full implementation workflow](references/full-workflow.md) when the gate requires review, a required check remains blocked, or the task needs design or another session. Carry forward test evidence and open the [review contract](references/review-contract.md) when preparing a candidate.
+Open the [full implementation workflow](references/full-workflow.md) when the gate requires formal review, the user requires it, or the task needs substantial design. Auth, database schema, and infrastructure changes use this workflow. Use `--profile standard` on record commands when a Lite task escalates. For an otherwise Lite task that must pause, save a handoff and resume with Lite. Carry forward test evidence and open the [review contract](references/review-contract.md) when preparing a candidate.

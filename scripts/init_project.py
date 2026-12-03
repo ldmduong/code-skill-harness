@@ -10,6 +10,20 @@ HARNESS_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_DIR = HARNESS_ROOT / ".agents" / "skills" / "implement-task" / "templates"
 DEFAULT_RECORDS = ("checkpoint", "code-review", "memory")
 RECORDS = (*DEFAULT_RECORDS, "handoff")
+PROFILES = ("standard", "lite")
+
+
+def workflow_profile(requested: str | None = None) -> str:
+    if requested is not None:
+        return requested
+    marker = HARNESS_ROOT / "profile"
+    try:
+        profile = marker.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return "standard"
+    if profile not in PROFILES:
+        raise ValueError("Invalid installed harness profile")
+    return profile
 
 
 def project_directory(slug: str) -> Path:
@@ -30,6 +44,7 @@ def project_directory(slug: str) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", help="Project slug, for example my-app")
+    parser.add_argument("--profile", choices=PROFILES)
     parser.add_argument(
         "--only", choices=RECORDS, action="append",
         help="Initialize just this record. Repeat for more records.",
@@ -37,7 +52,8 @@ def main() -> None:
     args = parser.parse_args()
     try:
         project_dir = project_directory(args.project)
-        names = dict.fromkeys(args.only or DEFAULT_RECORDS)
+        default = ("checkpoint", "memory") if workflow_profile(args.profile) == "lite" else DEFAULT_RECORDS
+        names = dict.fromkeys(args.only or default)
         templates = {
             f"{name}.md": (TEMPLATES_DIR / f"{name}.md").read_bytes()
             for name in names

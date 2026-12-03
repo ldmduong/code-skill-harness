@@ -44,9 +44,13 @@ To resume an unfinished task in a fresh session, open the harness and ask Codex 
 
 ## Workflow
 
+Install Lite with `python scripts/install.py D:/pixelgame --profile lite`. Commands use the installed profile by default. Use `--profile standard` on a command to override it for formal review. Lite runs tests and inspects the diff in one pass for up to five ordinary files. Auth, database schema, infrastructure, and required reviews go through Standard's Full Workflow.
+
+For a low-risk task with fewer than four affected files that fits in one session, use pass-through. Run the review gate with `--project <slug>` for any relevant memory and use the returned `memory_context` while editing, testing, and inspecting the diff. Check `track_records` for continuations, larger changes, or formal review. [Gate options](.agents/skills/implement-task/references/review-gate.md)
+
 Use [Fast-track](.agents/skills/implement-task/SKILL.md#fast-track) for small, low-risk tasks that can be completed in one session. You can ask for it with `Use Fast-track for this change.` The agent applies the change, inspects it, and runs the relevant checks in one pass. It uses the checkpoint for progress worth keeping and memory for verified lessons useful to later tasks.
 
-The [review gate](.agents/skills/implement-task/SKILL.md#review-gate) allows Fast-track for low-risk changes to up to three files. For logic or API changes with clear tests, the Coder runs the tests and checks the diff in the same pass. Full Workflow applies to four or more files, schema, architecture, or security changes, or when required by the user or repository. If the second review requests changes, the task stops and the handoff records the decision needed from the user. The shared workflow tools live in [`scripts/`](scripts/).
+Standard allows Fast-track for low-risk changes to up to three files. For logic or API changes with clear tests, the Coder runs the tests and checks the diff in the same pass. Standard routes four or more affected files to Full Workflow. If the second review requests changes, the task stops and the handoff records the decision needed from the user.
 
 | Role | Responsibility |
 | --- | --- |
@@ -74,7 +78,9 @@ python scripts/harness_cli.py start my-app
 python scripts/harness_cli.py start my-app --max-tokens 800 --keyword invoices
 ```
 
-The compact pack includes the open task, short Git status, and up to two memory headings. The expanded pack includes up to five headings, tracked paths in relevant modules, and a blocker from the current task's unfinished handoff. When one or two entries match, the pack includes their text if it fits. Use the listed headings to look up any missing entries. By default, the pack uses a budget of 350 for a compact session and 600 when at least four files have changes or the task is blocked, under review, or awaiting changes. Set `--max-tokens 300` for a compact pack or a value such as `800` for an expanded pack. The output uses a conservative UTF-8 byte limit with a hard cap of 1000.
+Standard `start` can include matching memory entries and the current task's unfinished handoff when they fit within its 1000-byte ceiling. Lite uses a 350-byte ceiling and allows inline code only below 60 lines. Lite initializes checkpoint and memory when records are needed, with handoff created at a pause.
+
+The compact pack includes the open task, short Git status, and up to two memory headings. The expanded pack includes up to five headings, tracked paths in relevant modules, and a blocker from the current task's unfinished handoff. The default budget is 350 for a compact session and 600 when at least four files have changes or the task is blocked, under review, or awaiting changes. When one or two memory entries match, the default budget can rise to 800 to include their text. Use the listed headings to look up missing entries. Set `--max-tokens 300` for an explicit compact limit or a value such as `800` for an expanded pack. The output uses a conservative UTF-8 byte limit with a hard cap of 1000.
 
 The target comes from `--workspace`, the checkpoint's `Target workspace`, or the installed harness's parent project. Relative checkpoint paths resolve from that file. The pack searches memory using the task ID and title, or the terms passed with repeated `--keyword` flags. Module paths come from changed directories or, on a clean working tree, from tracked paths matching the search terms. In the two-character Git status, a dot marks an unchanged column.
 
@@ -87,7 +93,7 @@ Write `handoff.md` when a session ends with unfinished work. Create it with `pyt
 Finish after updating the records. The command runs the checkpoint's confirmed `Test command` in the target workspace, records `Last test result`, and checks the records. Add `--records-only` when tests already ran or when pausing, `--require-handoff` to check a pause handoff, and `--memory-updated` after editing memory. The verifier reports missing fields and locations of possible secrets. [Finish options](.agents/skills/implement-task/references/project-records.md#verify-project-records)
 
 ```sh
-python scripts/harness_cli.py finish my-app --mode fast-track
+python scripts/harness_cli.py finish my-app --mode fast-track --summary "Fixed invoice rounding"
 ```
 
 Enable the pre-commit check once in each clone using Python 3.10 or newer.

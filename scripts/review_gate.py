@@ -3,19 +3,56 @@
 
 import argparse
 import json
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import sys
+
+sys.dont_write_bytecode = True
+from init_project import PROFILES, project_directory, workflow_profile
 
 
 MAX_ROUNDS = 2
 MAX_FAST_TRACK_FILES = 3
-REQUIRED_KINDS = ("data", "schema", "architecture", "security")
+LITE_FAST_TRACK_FILES = 5
+REQUIRED_KINDS = ("data", "schema", "architecture", "security", "infra")
 SELF_CHECK_KINDS = ("logic", "api")
 LIGHTWEIGHT_KINDS = ("docs", "typo", "format")
+
+
+def project_context(
+    project: Path, paths: set[PurePosixPath], terms: list[str], resume: bool, task: str,
+) -> tuple[list[str], str]:
+    from context_pack import (
+        AUTO_MEMORY_BUDGET, COMMON_WORDS, inline_memory, keywords, matching_handoff, memory_matches, memory_outline,
+    )
+    from prune_memory import read_record
+    from verify_records import markdown_lines, sections
+
+    search = keywords(" ".join([*terms, *(path.with_suffix("").as_posix() for path in paths)]))
+    search -= COMMON_WORDS | {"src", "lib", "test", "tests"}
+    text = (read_record(project / "memory.md") or b"").decode("utf-8-sig") if search else ""
+    memory = sections(markdown_lines(text))
+    matches = memory_matches(memory, search)
+    context = ""
+    if matches:
+        suffix = f"\n+{len(matches) - 2} additional matches in memory.md" if len(matches) > 2 else ""
+        context = inline_memory(matches[:2], memory, AUTO_MEMORY_BUDGET - len(suffix))
+        context = context + suffix if context else memory_outline(matches, AUTO_MEMORY_BUDGET, 2)
+    reasons = []
+    if resume or matching_handoff(project, task):
+        reasons.append("resume")
+    if len(paths) >= 4:
+        reasons.append("multiple_files")
+    return reasons, context
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", help="Workspace-relative paths changed by the task")
+    parser.add_argument("--profile", choices=PROFILES)
+    parser.add_argument("--project", help="Check whether the task needs project records")
+    parser.add_argument("--keyword", action="append", default=[], help="Current task or module terms")
+    parser.add_argument("--resume", action="store_true", help="Resume the same task from a previous session")
+    parser.add_argument("--task", default="", help="Current task ID for matching an existing handoff")
     parser.add_argument(
         "--kind", choices=REQUIRED_KINDS + SELF_CHECK_KINDS + LIGHTWEIGHT_KINDS,
         action="append", default=[],
@@ -29,6 +66,8 @@ def main() -> int:
     args = parser.parse_intermixed_args()
     if args.submitted_rounds < 0:
         parser.error("--submitted-rounds must be non-negative")
+    if (args.keyword or args.resume or args.task) and not args.project:
+        parser.error("--keyword, --task, and --resume require --project")
 
     paths = {PurePosixPath(path.replace("\\", "/")) for path in args.paths}
     if any(
@@ -37,9 +76,17 @@ def main() -> int:
     ):
         parser.error("use workspace-relative file paths without parent references")
 
+    try:
+        profile = workflow_profile(args.profile)
+        tracking, memory = (
+            project_context(project_directory(args.project), paths, args.keyword, args.resume, args.task)
+            if args.project else ([], "")
+        )
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.error(str(error))
     kinds = set(args.kind)
     reasons = [kind for kind in REQUIRED_KINDS if kind in kinds]
-    if len(paths) > MAX_FAST_TRACK_FILES:
+    if len(paths) > (LITE_FAST_TRACK_FILES if profile == "lite" else MAX_FAST_TRACK_FILES):
         reasons.append("multiple_files")
     if args.require_review or args.submitted_rounds:
         reasons.append("formal_review_required")
@@ -61,13 +108,20 @@ def main() -> int:
         reasons.append("round_limit_reached")
     else:
         decision = "review" if reasons else "lightweight"
-    print(json.dumps({
+    result = {
         "decision": decision,
         "reasons": reasons,
         "file_count": len(paths),
         "submitted_rounds": args.submitted_rounds,
         "max_rounds": MAX_ROUNDS,
-    }))
+    }
+    if args.project:
+        if decision != "lightweight":
+            tracking.append("formal_review")
+        result.update(profile=profile, track_records=bool(tracking), record_reasons=tracking)
+        if memory:
+            result["memory_context"] = memory
+    print(json.dumps(result))
     return 1 if decision == "blocked" else 0
 
 

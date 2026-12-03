@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from init_project import HARNESS_ROOT, project_directory
+from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
 from install import INSTALL_DIR
 from prune_memory import read_record
 from review_gate import MAX_FAST_TRACK_FILES
@@ -18,8 +18,10 @@ from verify_records import STATES, contains_secret, field, git, markdown_lines, 
 
 DEFAULT_BUDGET = 600
 FAST_TRACK_BUDGET = 350
+AUTO_MEMORY_BUDGET = 800
 MAX_BUDGET = 1000
 INLINE_LINE_LIMIT = 120
+LITE_INLINE_LINE_LIMIT = 60
 PAUSED_STATES = {"blocked", "in_review", "changes_requested"}
 MEMORY_HEADING = re.compile(r"(Decision|Discovery|Pitfall)\s*\|\s*(.+)", re.I)
 HOT_FILE = re.compile(r"\s*[-*]\s+`([^`]+)`(?:\s+L([1-9]\d*)-L([1-9]\d*))?\s*")
@@ -122,15 +124,21 @@ def first_note(lines: list[str]) -> str:
     return ""
 
 
-def handoff_context(project: Path, task: str) -> dict[str, str]:
+def matching_handoff(project: Path, task: str) -> list[str]:
     if not task:
-        return {}
+        return []
     lines = markdown_lines((read_record(project / "handoff.md") or b"").decode("utf-8-sig"))
     if field(lines, "Current task").casefold() != task.casefold():
-        return {}
+        return []
     state = field(lines, "State").lower()
     if state not in STATES - {"done", "todo"}:
-        return {}
+        return []
+    return lines
+
+
+def handoff_context(project: Path, task: str) -> dict[str, str]:
+    lines = matching_handoff(project, task)
+    state = field(lines, "State").lower()
     headings = sections(lines)
     completed = first_note(headings.get("Work completed", []))
     next_action = first_note(headings.get("Next action", []))
@@ -155,7 +163,10 @@ def inline_path(path: PurePosixPath) -> bool:
     )
 
 
-def inline_code(workspace: Path | None, changes: list[tuple[str, str]] | None, hot: list[str]) -> list[str]:
+def inline_code(
+    workspace: Path | None, changes: list[tuple[str, str]] | None, hot: list[str],
+    *, line_limit: int = INLINE_LINE_LIMIT,
+) -> list[str]:
     if workspace is None or changes is None or (not changes and not hot):
         return []
     paths = [path for flag, path in changes if flag != "??"]
@@ -174,7 +185,7 @@ def inline_code(workspace: Path | None, changes: list[tuple[str, str]] | None, h
             if patch:
                 diff_lines = patch.splitlines()
                 line_count = len(diff_lines)
-                if line_count >= INLINE_LINE_LIMIT:
+                if line_count >= line_limit:
                     return []
                 lines = ["Diff:", *[line for line in diff_lines if not line.startswith(("diff --git ", "index "))]]
 
@@ -191,13 +202,13 @@ def inline_code(workspace: Path | None, changes: list[tuple[str, str]] | None, h
                 continue
             if not git(workspace, "ls-files", "-z", "--", str(path)):
                 continue
-            start, end = (int(match[2]), int(match[3])) if match[2] else (1, INLINE_LINE_LIMIT)
-            if end < start or end - start >= INLINE_LINE_LIMIT:
+            start, end = (int(match[2]), int(match[3])) if match[2] else (1, line_limit)
+            if end < start or end - start >= line_limit:
                 return []
             with source.open(encoding="utf-8") as handle:
                 snippet = [line.rstrip("\n") for line in islice(handle, start - 1, end)]
             line_count += len(snippet)
-            if line_count >= INLINE_LINE_LIMIT:
+            if line_count >= line_limit:
                 return []
             if snippet:
                 lines.extend([f"Hot {path}:{start}-{start + len(snippet) - 1}", *snippet])
@@ -299,8 +310,11 @@ def target_workspace(project: Path, metadata: list[str], workspace: Path | None)
 
 def context_pack(
     project: Path, workspace: Path | None, terms: list[str], max_tokens: int | None = None,
-    *, guide: bool = False,
+    *, guide: bool = False, profile: str | None = None,
 ) -> str:
+    lite = workflow_profile(profile) == "lite"
+    if lite:
+        max_tokens = min(max_tokens or FAST_TRACK_BUDGET, FAST_TRACK_BUDGET)
     metadata, headings = checkpoint_sections(read_record(project / "checkpoint.md") or b"")
     task_id = field(metadata, "Current task")
     task, state = active_task(task_id, headings.get("Task status", []))
@@ -336,7 +350,7 @@ def context_pack(
         entries = [f"{flag} {path if not contains_secret(path) else '[redacted]'}" for flag, path in changes]
         status_line = f"Git status: {len(entries)} changed - " + "; ".join(entries)
     lines = [limit(task_line, budget // 5), limit(status_line, budget // 5)]
-    handoff = handoff_context(project, task_id if task else "") if expanded else {}
+    handoff = handoff_context(project, task_id if task else "") if expanded or lite else {}
     divisors = {"Done": 5, "Next": 3, "Blocker": 7}
     for label, note in handoff.items():
         lines.append(limit(f"{label}: {note}", budget // divisors[label]))
@@ -363,27 +377,33 @@ def context_pack(
             available -= size
 
     hot = headings.get("Hot files", []) if task_id and task else []
-    code = inline_code(workspace, changes, hot) if expanded else []
+    line_limit = LITE_INLINE_LINE_LIMIT if lite else INLINE_LINE_LIMIT
+    code = inline_code(workspace, changes, hot, line_limit=line_limit) if expanded or lite else []
     code_size = sum(len(line.encode("utf-8")) + 1 for line in code)
     # Keep complete code when it fits. A partial excerpt can yield room to a complete memory entry.
     inline_space = available - 1 - (code_size if code_size <= available - reserve else 0)
-    memory_summary = inline_memory(matches, memory, inline_space)
+    auto_room = AUTO_MEMORY_BUDGET - budget - len(guidance) if max_tokens is None else 0
+    memory_summary = inline_memory(matches, memory, inline_space + auto_room)
     if not memory_summary and changes and 1 <= len(matches) <= 2:
         short_status = f"Git status: {len(changes)} changed"
         saved = len(lines[1].encode("utf-8")) - len(short_status)
         if saved > 0:
-            memory_summary = inline_memory(matches, memory, inline_space + saved)
+            memory_summary = inline_memory(matches, memory, inline_space + auto_room + saved)
             if memory_summary:
                 lines[1] = short_status
                 available += saved
+                inline_space += saved
     if memory_summary:
         reserve = len(memory_summary.encode("utf-8")) + 1
+        if reserve > inline_space + 1:
+            budget += auto_room
+            available += auto_room
 
-    if expanded:
+    if expanded or lite:
         snippet = fit_code(code, available - reserve)
         if snippet:
             lines.extend(snippet)
-        else:
+        elif expanded:
             files = [match[1] for entry in hot if (match := HOT_FILE.fullmatch(entry)) and
                      inline_path(PurePosixPath(match[1].replace("\\", "/")))]
             files.extend(path for path in module_files(workspace, changes or [], search) if path not in files)
@@ -405,17 +425,39 @@ def context_pack(
     remaining = budget - 1 - sum(len(line.encode("utf-8")) + 1 for line in lines)
     lines.append(memory_summary or memory_outline(matches, remaining, 5 if expanded else 2))
     summary = limit("\n".join(lines), budget - 1) if remaining < 1 else "\n".join(lines)
+    if guide and max_tokens is None:
+        notes = [
+            f"## {heading}\n" + "\n".join(memory[heading]).strip()
+            for heading in matches
+            if any(line.strip() for line in memory[heading])
+            and not any(contains_secret(line) or any(not (c.isprintable() or c == "\t") for c in line)
+                        for line in memory[heading])
+        ]
+        if notes:
+            candidate = summary.removesuffix("\n" + lines[-1]) + "\n\nMemory entries:\n" + "\n\n".join(notes)
+            if len(notes) == len(matches):
+                candidate += "\nAll matching memory is above. Open memory.md only to record a new lesson."
+            else:
+                candidate += "\nSome matching entries were withheld by the content filter."
+            if len((guidance + candidate).encode("utf-8")) < MAX_BUDGET:
+                summary = candidate
+        handoff_lines = matching_handoff(project, task_id if task else "")
+        if handoff_lines and not any(contains_secret(line) for line in handoff_lines):
+            candidate = summary + "\n\nMatching handoff:\n" + "\n".join(handoff_lines).strip()
+            if len((guidance + candidate).encode("utf-8")) < MAX_BUDGET:
+                summary = candidate
     return guidance + summary
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", help="Project slug, for example my-app")
+    parser.add_argument("--profile", choices=PROFILES)
     parser.add_argument("--workspace", type=Path, help="Override the target workspace")
     parser.add_argument("--keyword", action="append", default=[], help="Override memory search terms (repeatable)")
     parser.add_argument(
         "--max-tokens", type=int,
-        help="Output budget (default: 600 in automatic mode, hard cap: 1000)",
+        help="Output budget (automatic mode: 350 or 600, up to 800 for matching memory, hard cap: 1000)",
     )
     args = parser.parse_args()
     if args.max_tokens is not None and args.max_tokens < 1:
@@ -424,7 +466,7 @@ def main() -> None:
         project = project_directory(args.project)
         if not project.is_dir():
             raise ValueError("project directory does not exist")
-        summary = context_pack(project, args.workspace, args.keyword, args.max_tokens)
+        summary = context_pack(project, args.workspace, args.keyword, args.max_tokens, profile=args.profile)
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"Could not read context: {error}\n")
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")

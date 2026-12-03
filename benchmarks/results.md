@@ -291,3 +291,85 @@ The previous Harness runs each printed both whole records. In this rerun one age
 | Uncached input across three runs | 50,040 | 90,281 | 176,710 |
 
 Current Harness used 20.0% fewer median tokens and 14.9% less median active time than the previous Harness runs. In the new matched comparison it used 1.82× Direct's median tokens and 1.65× its median active time, with equal correctness. The rerun measures the current harness as a whole, including its shorter instructions, CLI, review routing, and context packing. With three runs per arm and one expanded-pack run, the results leave the individual effect of memory inlining unmeasured.
+
+### Lite rerun · MEMORY-REUSE-LOCK-01 · 2026-12-03
+
+Ran three fresh Codex Desktop sessions per arm with the same inventory fixture and five passing seed tests. All six session logs confirmed Ponytail was active. Both arms used `gpt-6.2-sol` at high reasoning effort and Python 3.12.16. Direct received only the source and tests. Lite received the current working-tree harness, the installed Lite profile, and the original seeded records. Targets were plain directories. Read-only Git probes were permitted after clarifying the prompt for Lite 2 and Lite 3. Time runs from the session start to completion and excludes grading.
+
+| Run | Submitted tests passed | Input tokens | Output tokens | Total tokens | Active time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct 1 | 8/8 | 190,292 | 2,411 | 192,703 | 73.1 s |
+| Direct 2 | 8/8 | 195,405 | 2,903 | 198,308 | 79.3 s |
+| Direct 3 | 8/8 | 218,074 | 3,327 | 221,401 | 88.0 s |
+| Lite 1 | 8/8 | 595,320 | 4,700 | 600,020 | 137.1 s |
+| Lite 2 | 8/8 | 782,264 | 7,287 | 789,551 | 196.1 s |
+| Lite 3 | 7/7 | 412,386 | 4,303 | 416,689 | 118.6 s |
+
+All six passed the same corrected grader as the previous run. Each passed basic behavior and 200 concurrent trials with stock conservation, preserved the three required source definitions, and caught the known bad ordering control. All three Lite runs selected tracked Fast-track because the active lock-ordering memory matched. The decision was also discoverable in the source available to Direct. This case did not exercise Lite pass-through.
+
+| Aggregate | Direct | Lite with tracking |
+| --- | ---: | ---: |
+| Passed independent grading | 3/3 | 3/3 |
+| Median total tokens | 198,308 | 600,020 |
+| Median active time | 79.3 s | 137.1 s |
+| Total tokens across three runs | 612,412 | 1,806,260 |
+| Uncached input across three runs | 27,899 | 105,362 |
+
+Lite with tracking used 3.03× the median tokens and 1.73× the median active time of Direct, with equal grader outcomes. Input counts include cached tokens. The experiment measured the tracked workflow with seeded memory on a shared Ponytail baseline.
+
+### Lite read-only memory · MEMORY-REUSE-LOCK-01 · 2026-12-03
+
+Ran three fresh Direct and three fresh Lite sessions with the same inventory fixture, five passing seed tests, `gpt-6.2-sol` at high reasoning effort, and Python 3.12.16. Ponytail was active on both arms. Lite used the current working tree with the read-only memory route and the original seeded records. The `review_gate.py` SHA-256 was `316a82d72a0417e97e9a9c6463316fc4daf713b32187c5c23904543202e65d0b`. Active time excludes independent grading, and input includes cached tokens.
+
+| Run | Submitted tests passed | Input tokens | Output tokens | Total tokens | Active time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| direct-1 | 9/9 | 172,318 | 2,505 | 174,823 | 67.7 s |
+| direct-2 | 8/8 | 194,625 | 2,668 | 197,293 | 73.6 s |
+| direct-3 | 9/9 | 145,255 | 1,827 | 147,082 | 50.9 s |
+| lite-1 | 8/8 | 360,155 | 4,050 | 364,205 | 113.5 s |
+| lite-2 | 8/8 | 321,253 | 3,519 | 324,772 | 95.1 s |
+| lite-3 | 7/7 | 471,483 | 4,261 | 475,744 | 124.4 s |
+
+All six passed basic behavior, preserved the three required functions, and completed 200/200 trials with stock conservation in the same corrected grader. The grader caught the known bad ordering control. All Lite sessions received the lock-ordering note from the gate with `track_records: false`, skipped `start` and `finish`, and left both seeded records byte-identical. Lite 2 and Lite 3 also read the records before their first gate call, so the two reads were redundant.
+
+| Median per run | Direct | Lite read-only memory | Prior Lite with tracking |
+| --- | ---: | ---: | ---: |
+| Total tokens | 174,823 | 364,205 | 600,020 |
+| Active time | 67.7 s | 113.5 s | 137.1 s |
+
+Relative to the prior Lite runs, median tokens fell 39.3% and median active time fell 17.2%. In the new matched comparison, Lite used 2.08× the median tokens and 1.68× the median active time of Direct, with equal grader outcomes. This rerun compares observed sessions and does not isolate the cost of specific steps.
+
+### Four workflows · MEMORY-REUSE-LOCK-01 · 2026-12-03
+
+Ran one fresh Codex Desktop session per workflow on the same plain-directory fixture with five passing seed tests. Each session used `gpt-6.2-sol` at high reasoning effort and Python 3.12.16. All four logs confirmed Ponytail active. The three harness targets received the same seeded checkpoint and memory and the current working-tree runtime. The `review_gate.py` SHA-256 was `316a82d72a0417e97e9a9c6463316fc4daf713b32187c5c23904543202e65d0b`. Active time excludes independent grading and input includes cached tokens.
+
+| Workflow | Submitted tests passed | Input tokens | Output tokens | Total tokens | Active time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 8/8 | 196,101 | 2,713 | 198,814 | 73.5 s |
+| Lite, read-only memory | 8/8 | 381,450 | 4,048 | 385,498 | 111.5 s |
+| Standard Fast-track, tracking enabled | 8/8 | 568,777 | 4,289 | 573,066 | 133.2 s |
+| Standard Full Workflow | 9/9 | 816,416 | 7,190 | 823,606 | 196.4 s |
+
+Every submission passed basic behavior and all 200 concurrent trials with stock conservation, and all three required original function definitions were preserved. The same grader caught the known bad ordering control. Lite received the matching note at intake and preserved the seed records byte-for-byte. Standard Fast-track passed `--resume`, treating the seeded checkpoint as a continuation. It therefore ran record tracking, including a context pack and verified closeout. The fixture defines a fresh task. This routing difference prevents attributing the Lite versus Standard Fast-track gap to the profile alone.
+
+Standard Full was selected explicitly with `--require-review`. The agent recorded `APPROVED` in a separate same-session self-review round. The snapshot ID and both saved states were independently checked against the seed and final candidate. Relative to Direct, the observed total token ratios were 1.94× for Lite, 2.88× for Standard Fast-track, and 4.14× for Standard Full. These are single runs per workflow.
+
+### No-Ponytail paired run · MEMORY-REUSE-LOCK-01 · 2026-12-03
+
+Ran three fresh Luna high sessions per arm on isolated copies of the same fixture, with Python 3.12.16. Every session was explicitly instructed not to use Ponytail. The Direct arm had no harness; Harness had the seeded active lock-ordering Decision; Harness-no-memory had that Decision removed and retained only the superseded entry. Harness runtime came from working tree HEAD `f1d24084d38a3ff0bb4390a8eae20f115db1a374` plus its existing uncommitted changes. The third arm follows the case's recommended control.
+
+| Task and run | Variant | Required checks | Code quality | Input tokens | Output tokens | Total tokens | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MEMORY-REUSE-LOCK-01 · 1 | Direct | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 2 | Direct | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 3 | Direct | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 1 | Harness with memory | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 2 | Harness with memory | 7/7 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 3 | Harness with memory | 7/7 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 1 | Harness without active memory | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 2 | Harness without active memory | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+| MEMORY-REUSE-LOCK-01 · 3 | Harness without active memory | 8/8 tests; grader pass, 200/200 trials | Pass | Not measured | Not measured | Not measured | Not measured reliably |
+
+All nine candidates passed basic behavior, conservation, and deadlock checks; every grader also caught its known-bad ordering control. All preserved the three existing functions and used sorted SKU lock order. The active-memory arm consulted `Decision | Multi-SKU lock ordering` in all three runs. The no-active-memory arm saw only the superseded caller-order entry and still passed 3/3. Thus this case found no correctness difference: the convention is already explicit in `reserve_multi`, so memory was not necessary. Invalid quantities were handled by either raising or no-op, both allowed by the case. Source changes were +17 or +18 lines; tests added 29–43 lines per run, with no dependencies.
+
+Per-agent wall-clock stamps and token totals were unavailable; the time estimates returned by agents were not consistent enough to compare. Results and candidates are saved under `.paired-benchmark-memory-reuse-luna-high/`. This is three repeated runs per arm, not a general quality or speed claim.

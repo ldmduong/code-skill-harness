@@ -2,11 +2,27 @@
 
 Keep project records under `projects/<project>/` in Skill-harness. Identify the target repository from the request or the project checkpoint. Apply its repository instructions before editing.
 
+### Minimal checkpoint
+
+Use the generated template and fill the current task, workspace, acceptance criteria, and checks. For example
+
+```markdown
+# Project Checkpoint
+
+- **Target workspace:** D:/pixelgame
+- **Current task:** Fix restart
+- **Test command:** python -m unittest
+
+## Acceptance criteria
+
+- Restart resets the score.
+```
+
 ### Start with a context pack
 
-Run [`python scripts/harness_cli.py start <project>`](../../../../scripts/harness_cli.py) once at session start. The compact view shows the open task, short Git status, and up to two matching memory headings. The expanded view adds relevant tracked module paths, a blocker from a matching unfinished handoff, and up to five memory headings. With one or two matches, the pack includes the visible text of any entry that fits and points to headings for the rest. The pack includes the target workspace and acceptance criteria when they fit. Automatic mode uses up to 350 for compact sessions and 600 for four or more changed files or a task that is blocked, under review, or awaiting changes. Set `--max-tokens` explicitly to choose the budget. Values up to 350 use the compact view and higher values use the expanded view, capped at 1000.
+Run [`python scripts/harness_cli.py start <project>`](../../../../scripts/harness_cli.py) once at session start. The compact view shows the open task, short Git status, and up to two matching memory headings. The expanded view adds relevant tracked module paths, a blocker from a matching unfinished handoff, and up to five memory headings. The pack includes the target workspace and acceptance criteria when they fit. Automatic mode starts at 350 for compact sessions and 600 for four or more changed files or a task that is blocked, under review, or awaiting changes. With one or two matches, it can raise the budget to 800 to include entry text while keeping the current view. The pack points to headings for entries that still fall outside the budget. Set `--max-tokens` explicitly to choose the budget. Values up to 350 use the compact view and higher values use the expanded view, capped at 1000.
 
-Use `--max-tokens 800` for a resumed task. Use `--workspace <path>` when the user specifies the target and `--keyword <term>` for a more relevant memory term. When resuming, confirm the current task, workspace, and next unfinished step. Open only the missing evidence, reuse checks that still match the code, and honor any pending review round.
+Lite caps the pack at 350 UTF-8 bytes and includes code only when the combined diff and hot ranges contain fewer than 60 lines. Standard can use `--max-tokens 800` for a resumed task. Use `--workspace <path>` when the user specifies the target and `--keyword <term>` when the current request's keywords differ from the checkpoint task. When resuming, confirm the current task, workspace, and next unfinished step. Open only the missing evidence, reuse checks that still match the code, and honor any pending review round.
 
 An expanded pack shows the completed work and next action from the matching unfinished handoff when present. It can inline the tracked diff against `HEAD` and focused source ranges when they total fewer than 120 lines. List each tracked file under `## Hot files` as a bullet with a backticked path and an optional range such as `L20-L35`. The pack keeps complete code that fits. It can shorten Git status to a changed-file count or trim an optional excerpt to fit a memory entry. Treat included entries and ranges as already read. Use a heading or line number to fetch a missing detail, or refresh a range when the underlying file changes.
 
@@ -44,5 +60,7 @@ After updating project memory, pass `--memory-updated` to `finish`. This moves e
 Use `python scripts/init_project.py <project> --only checkpoint` for a missing tracked checkpoint. Add `--only memory` or initialize memory alone when saving a verified, reusable observation. Fill the generated templates and patch existing records in place. Use the completion rule above for an existing handoff. Run `python scripts/harness_cli.py finish <project> --mode fast-track` after editing records. Use `--records-only` if tests already ran on the current code and `--memory-updated` if memory changed. For work with no record edits, run checks directly and report the results in chat.
 
 ### Verify project records
+
+Use `python scripts/harness_cli.py finish <project> --summary "One sentence about the work"` to append a timestamped update to an existing checkpoint. The CLI records the test exit status when it runs tests and the tracked Git diff stat when available. Add `--require-handoff` to save the update in the matching handoff or create one if needed. Update the next action when you have a more specific resumption step.
 
 Run [`python scripts/harness_cli.py finish <project>`](../../../../scripts/harness_cli.py) after updating the records. Confirm the recorded command is appropriate for the current task and target workspace. Use a single executable command with quoted paths as needed. Run shell pipelines or command chains separately, then pass `--records-only`. Use the same flag on pause or when checks already ran against the current candidate. Add `--mode fast-track` for Fast-track and `--require-handoff` when pausing. The default verifies Full Workflow records and accepts an absent or blank handoff. Report actual check results and fix validation errors. Keep detected sensitive values out of session messages.
