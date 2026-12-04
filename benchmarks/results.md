@@ -467,3 +467,26 @@ Lite stayed lightweight on both issues. Full completed both closeouts with `APPR
 | Full | 2/2 | 3,137,624 | 154,794 | 658.16 s |
 
 Lite used 3.6% more total tokens and 11.2% less uncached input than Direct, with similar summed wall time. Full used 2.19× Lite's total tokens and 2.22× its summed wall time. Agent timings include concurrent execution effects and exclude grading. This comparison covers two issues from one repository with one run per issue and profile. Patches, usage, and official reports are in `swebench-two-20261204/` beside the harness checkout.
+
+## SWE-bench Lite paired rerun with GPT-6 Luna High
+
+Ran Direct, Lite, and Full once each on `sympy__sympy-23117` and `sympy__sympy-24213` using Codex CLI 0.173.0 and `gpt-6-luna` at high reasoning effort. Each issue used identical prompts and base commits across profiles. Lite and Full used the Skill-harness working tree based on `457e873`, including the pending frontend theme consolidation. The three profiles ran concurrently within each issue. SWE-bench 5.0.2 graded all patches in Linux Docker.
+
+| Issue | Workflow | Official verdict | Uncached input | Total tokens | Agent wall time |
+| --- | --- | --- | ---: | ---: | ---: |
+| 23117 | Direct | Resolved | 12,626 | 161,817 | 70.82 s |
+| 23117 | Lite | Resolved | 41,965 | 308,396 | 107.32 s |
+| 23117 | Full | Resolved | 75,992 | 1,374,889 | 327.52 s |
+| 24213 | Direct | Resolved | 33,003 | 360,617 | 212.35 s |
+| 24213 | Lite | Resolved | 78,487 | 561,819 | 156.50 s |
+| 24213 | Full | Resolved | 111,268 | 2,386,466 | 429.68 s |
+
+| Workflow | Issues resolved | Uncached input | Total tokens | Sum of agent wall times |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 45,629 | 522,434 | 283.17 s |
+| Lite | 2/2 | 120,452 | 870,215 | 263.82 s |
+| Full | 2/2 | 187,260 | 3,761,355 | 757.20 s |
+
+Lite stayed lightweight on both issues. Both Full candidates received independent `APPROVED` verdicts and completed closeout. Lite used 66.6% more total tokens and 6.8% less summed agent time than Direct. Full used 7.20× Direct's tokens and 2.67× its summed agent time. All three profiles resolved both issues.
+
+Token totals come from CLI turn logs and include cached input. Agent wall times include concurrency effects and exclude official grading. This comparison covers two issues from one repository and one run per profile and issue. Raw usage, patches, and official reports are in `swebench-luna-high-20261204/` beside the harness checkout, including `trials.json` and `official/comparison.json`.

@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: Use when designing the visual interface of a new website or app, or redesigning an existing interface.
+description: Use when designing or redesigning a website or app interface, or choosing, creating, or applying a color and typography theme.
 license: Complete terms in LICENSE.txt
 ---
 
@@ -13,6 +13,8 @@ Approach this as the design lead at a design studio known for giving every clien
 If the brief does not identify what the product or subject matter is, identify it yourself before designing, and confirm with the client. You can come up with one concrete subject, the design's audience, and the design's primary job, as a proposal. If there's any information in your memory about the client's preferences or context about what they're building, use that as a hint. The subject's industry, subject matter, materials, and vernacular are where distinctive visual choices come from — a design for a toy for girls aged 8–11 will be very aesthetically different from a dashboard for financial analysts. Build with the brief's real content and subject matter throughout.
 
 ## Design principles
+
+Open the [theme presets](references/themes.md) only when you need to choose, create, or apply a palette and typography theme. Adapt the palette and type roles to the brief and verify contrast.
 
 For web designs, the hero is the first thing viewers will see. Open with the most characteristic thing in the subject's world, in the form that is most appropriate: a headline, an image, an animation, a live demo, an interactive moment, or other treatments. Be deliberate with your choice: a big number with a small label, supporting stats, and a gradient accent is the default treatment, so only use it if that's truly the best option.
 

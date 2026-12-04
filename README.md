@@ -57,7 +57,7 @@ When installed at the root of a Git checkout, the installer registers the truste
 | Task workflow | [implement-task](.agents/skills/implement-task/SKILL.md), [read-code](.agents/skills/read-code/SKILL.md), [review-code](.agents/skills/review-code/SKILL.md) |
 | Pre-release or focused security audit | [security-review](.agents/skills/security-review/SKILL.md) |
 | Architecture and delivery | [system-design](.agents/skills/system-design/SKILL.md), [backend](.agents/skills/backend/SKILL.md), [devops](.agents/skills/devops/SKILL.md), [mcp-builder](.agents/skills/mcp-builder/SKILL.md) |
-| Frontend and browser | [frontend-design](.agents/skills/frontend-design/SKILL.md), [webapp-testing](.agents/skills/webapp-testing/SKILL.md), [web-artifacts-builder](.agents/skills/web-artifacts-builder/SKILL.md), [theme-factory](.agents/skills/theme-factory/SKILL.md) |
+| Frontend and browser | [frontend-design](.agents/skills/frontend-design/SKILL.md), [webapp-testing](.agents/skills/webapp-testing/SKILL.md), [web-artifacts-builder](.agents/skills/web-artifacts-builder/SKILL.md) |
 | Writing and learning | [doc-coauthoring](.agents/skills/doc-coauthoring/SKILL.md), [guided-learning](.agents/skills/guided-learning/SKILL.md) |
 | Evaluation | [eval-harness](.agents/skills/eval-harness/SKILL.md) |
 
@@ -73,7 +73,7 @@ Use the official SWE-bench evaluator to compare Direct and Harness predictions o
 
 Original contributions to Code Skill Harness are licensed under the [Apache License, Version 2.0](LICENSE). Third-party materials retain their upstream terms.
 
-- **Anthropic Agent Skills.** The `frontend-design`, `mcp-builder`, `theme-factory`, `web-artifacts-builder`, and `webapp-testing` folders retain their upstream Apache 2.0 license files. The adapted `doc-coauthoring` skill has an unconfirmed upstream license and is outside the scope of this repository's license declaration. [Source repository](https://github.com/anthropics/skills) · [Upstream `doc-coauthoring` license discussion](https://github.com/anthropics/skills/issues/2274)
+- **Anthropic Agent Skills.** The `frontend-design`, `mcp-builder`, `web-artifacts-builder`, and `webapp-testing` folders retain their upstream Apache 2.0 license files. The theme presets bundled with `frontend-design` retain their [upstream license and copyright notice](.agents/skills/frontend-design/references/theme-presets-LICENSE.txt). The adapted `doc-coauthoring` skill has an unconfirmed upstream license and is outside the scope of this repository's license declaration. [Source repository](https://github.com/anthropics/skills) · [Upstream `doc-coauthoring` license discussion](https://github.com/anthropics/skills/issues/2274)
 - **Claude-Mem.** Its approach of searching before loading detailed observations inspired the per-project memory workflow. [Claude-Mem search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx)
 - **Ponytail.** The guidance in [`AGENTS.md`](AGENTS.md) on making the smallest complete change is adapted from Ponytail. [Upstream guidance](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md) · [MIT license notice](LICENSE.ponytail)
 - **awesome-skills/code-review-skill.** The PR analyzer is adapted from this review skill. [Source repository](https://github.com/awesome-skills/code-review-skill) · [MIT license notice](.agents/skills/review-code/LICENSE.upstream)

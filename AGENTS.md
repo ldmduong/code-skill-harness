@@ -20,7 +20,7 @@ Honor explicit skill requests. Otherwise route by outcome and open `.agents/skil
 | Architecture or data flow | `system-design` |
 | APIs, business logic, or data | `backend` |
 | Infrastructure, deployment, or CI | `devops` |
-| UI design / visual theme / standalone HTML | `frontend-design` / `theme-factory` / `web-artifacts-builder` |
+| UI design or visual theme / standalone HTML | `frontend-design` / `web-artifacts-builder` |
 | Browser testing | `webapp-testing` |
 | MCP server | `mcp-builder` |
 | Draft docs / teach with hints | `doc-coauthoring` / `guided-learning` |
