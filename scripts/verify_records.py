@@ -64,8 +64,13 @@ def markdown_lines(text: str) -> list[str]:
 
 MEMORY_DIVIDER = "## Reusable notes"
 ROLLING_HANDOFF = "# Rolling Handoff"
+HANDOFF_GOAL = "1. Goal & invariants"
+HANDOFF_FACTS = "2. Verified state (facts only)"
+HANDOFF_DEAD_ENDS = "3. Dead ends (do not retry)"
+HANDOFF_HYPOTHESIS = "4. Unverified hypothesis"
+HANDOFF_NEXT = "5. Next atomic step"
 LITE_HANDOFF_MAX_CHARS = 1_400
-FULL_HANDOFF_MAX_BYTES = 399
+FULL_HANDOFF_MAX_BYTES = 900
 
 
 def handoff_size_error(text: str, *, full: bool = False) -> str:
@@ -77,7 +82,7 @@ def handoff_size_error(text: str, *, full: bool = False) -> str:
         return ""
     return (
         f"handoff.md: {size} {unit} with a maximum of {maximum}. Cut at least {size - maximum} {unit}. "
-        "Shorten Work completed first, remove redundant context, and keep essential file paths and the exact Next action."
+        "Shorten supporting detail first. Keep the goal, essential paths, and the exact next action."
     )
 
 
@@ -118,6 +123,25 @@ def field(lines: list[str], label: str) -> str:
     return ""
 
 
+def structured_handoff(headings: dict[str, list[str]]) -> dict | None:
+    if not headings.keys() & {HANDOFF_GOAL, HANDOFF_FACTS, HANDOFF_DEAD_ENDS, HANDOFF_HYPOTHESIS, HANDOFF_NEXT}:
+        return None
+    goal = headings.get(HANDOFF_GOAL, [])
+    facts = headings.get(HANDOFF_FACTS, [])
+    next_step = headings.get(HANDOFF_NEXT, [])
+    return {
+        "goal": field(goal, "Task"),
+        "constraints": field(goal, "Constraints"),
+        "changed": field(facts, "Changed"),
+        "status": field(facts, "Status"),
+        "progress": field(facts, "Progress"),
+        "dead_ends": [line for line in headings.get(HANDOFF_DEAD_ENDS, []) if line.strip()],
+        "hypothesis": field(headings.get(HANDOFF_HYPOTHESIS, []), "Hypothesis"),
+        "target": field(next_step, "Target"),
+        "action": field(next_step, "Action"),
+    }
+
+
 def meaningful(value: str) -> bool:
     value = re.sub(r"^\s*(?:[-*+] |\d+[.)] )(?:\[[ xX]\]\s*)?", "", value)
     value = value.strip().strip("`*").strip()
@@ -153,7 +177,9 @@ def validate_records(texts: dict[str, str], *, require_handoff: bool = False, fu
             continue
         if name == "handoff.md":
             template = (TEMPLATES_DIR / name).read_text(encoding="utf-8-sig")
-            if text.splitlines() == template.splitlines():
+            legacy_template = [ROLLING_HANDOFF, "- Current task:", "- State:", "", "## Work completed", "",
+                               "## Files", "", "## Next action"]
+            if text.rstrip().splitlines() in (template.rstrip().splitlines(), legacy_template):
                 continue
         lines = markdown_lines(text)
         records[name] = lines
@@ -164,21 +190,34 @@ def validate_records(texts: dict[str, str], *, require_handoff: bool = False, fu
         lines = records["handoff.md"]
         handoff_task = field(lines, "Current task")
         state = field(lines, "State").lower()
-        if lines and lines[0] == ROLLING_HANDOFF:
+        handoff_headings = sections(lines)
+        structured = structured_handoff(handoff_headings)
+        if structured is not None and (not lines or lines[0].casefold() != ROLLING_HANDOFF.casefold()):
+            errors.append("handoff.md: structured handoff needs the Rolling Handoff heading")
+        if structured is not None or (lines and lines[0].casefold() == ROLLING_HANDOFF.casefold()):
             size_error = handoff_size_error(texts["handoff.md"], full=full)
             if size_error:
                 errors.append(size_error)
-            handoff_sections = sections(lines)
-            for heading in ("Work completed", "Files", "Next action"):
-                if not any(map(meaningful, handoff_sections.get(heading, []))):
-                    errors.append(f"handoff.md: add {heading}")
+            if structured is None:
+                for heading in ("Work completed", "Files", "Next action"):
+                    if not any(map(meaningful, handoff_headings.get(heading, []))):
+                        errors.append(f"handoff.md: add {heading}")
+        if structured is not None:
+            for key in ("goal", "changed", "status", "action"):
+                if not meaningful(structured[key]):
+                    errors.append(f"handoff.md: add a concrete {key}")
+            if state != "done" and not meaningful(structured["target"]):
+                errors.append("handoff.md: add a target for the next step")
+            for line in structured["dead_ends"]:
+                if not re.match(r"^\s*-\s+\[[xX]\]\s+\S", line):
+                    errors.append("handoff.md: record dead ends as checked items with a concrete failure")
         if not meaningful(handoff_task):
             errors.append("handoff.md: missing Current task")
         if state not in STATES:
             errors.append("handoff.md: missing or invalid State")
         elif require_handoff and state == "done":
             errors.append("handoff.md: expected an unfinished State for a paused task")
-        if state != "done" and not any(map(meaningful, sections(lines).get("Next action", []))):
+        if structured is None and state != "done" and not any(map(meaningful, handoff_headings.get("Next action", []))):
             errors.append("handoff.md: add a Next action for unfinished work")
     elif require_handoff:
         errors.append("handoff.md: a paused task needs a nonempty handoff")

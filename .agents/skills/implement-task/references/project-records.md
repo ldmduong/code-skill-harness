@@ -5,24 +5,37 @@ Keep records under `projects/<project>/`. Use the request and the target reposit
 | File | Use |
 | --- | --- |
 | `memory.md` | Verified architecture decisions, constraints, and pitfalls that will help future tasks. Read by default. |
-| `handoff.md` | Current task, work completed, files touched, and exact next action. Overwrite it at each useful resumption point. |
+| `handoff.md` | Stable goal, verified state, useful failed attempts, and one next action. Overwrite it at each useful resumption point. |
 | `code-review.md` | Candidate, test evidence, findings, and verdict when the gate calls for formal review. |
 
 ### Start with a context pack
 
-Run [`python scripts/harness_cli.py start <project>`](../../../../scripts/harness_cli.py) only when a tracked task needs saved context. Confirm that the handoff matches the task before using it. A completed rolling handoff cannot resume a task. Read missing details by heading or line range. Pass `--workspace` when targeting an external repository. Lite caps its pack at 350 UTF-8 bytes and inlines fewer than 60 code lines. Full can use `--max-tokens 800` on resume. The gate can supply matching memory directly for small tasks.
+Run [`python scripts/harness_cli.py start <project> --handoff-task <task-id>`](../../../../scripts/harness_cli.py) only when a tracked task needs saved context you have not loaded. Reuse a handoff and matching memory already read in the session. A completed rolling handoff cannot resume a task. Read missing details by heading or line range. Pass `--workspace` when targeting an external repository. Lite caps its pack at 350 UTF-8 bytes and inlines fewer than 60 code lines. Full can use `--max-tokens 800` on resume. The gate can supply matching memory directly for small tasks.
 
 ### Session handoff
 
-Save a rolling handoff after making the first meaningful changes and **before** starting tests or review. Save again when the next action changes or when pausing. Record the task ID and state, one sentence of progress, the exact file paths or references needed to resume, and the next action. Keep detailed context in its source, such as the plan, diff, review record, or a named memory entry.
+Save a [rolling handoff](../templates/handoff.md) when tracked work reaches a resumption point. Save before lengthy tests or review if progress has no durable record. Update it when pausing or when a blocker, verified result, review state, or next action changes what the next session should do. Batch the write with the related command when practical. Skip interim retries and unchanged state.
 
-The writer replaces the previous record atomically. Lite allows up to 1,400 characters, including headings and line breaks. Full allows up to 399 UTF-8 bytes. If Lite escalates to Full, write the new handoff with `--profile full`. When a handoff exceeds its limit, shorten **Work completed** first and keep the essential pointers and exact **Next action**. The CLI reports how much to cut and preserves the previous record.
+- **Verified state:** Record the affected `path:symbol` and last check with its exit code and result. If no check ran, write `Not run yet`. Keep detailed output in the original log.
+- **Dead ends:** Omit errors already resolved, including CLI retries and test setup fixes. Record a failed approach only if it still affects the next action or a later session could repeat it. Omit this section when empty.
+- **Hypothesis:** Keep it separate from verified facts. Verify it against the current checkout before editing.
+- **Next atomic step:** Give one target and action. Confirm that the target is on the current call path before making the change.
+
+The writer replaces the previous record atomically. Lite allows up to 1,400 characters. Full allows up to 900 UTF-8 bytes. Both limits include headings and line breaks. On escalation, use `--profile full`. Shorten supporting detail first if the record exceeds its limit. Preserve the goal, hard constraints, and next action. The CLI reports how much to cut and preserves the previous record.
 
 ```sh
-python scripts/harness_cli.py handoff my-app --task RESTART --note "Restart handler is fixed." --files "src/game.py, tests/test_game.py" --next "Run the restart tests and inspect the diff."
+python scripts/harness_cli.py handoff my-app --task RESTART --goal "Restore restart behavior." --constraints "Keep the save format." --files "src/game.py:restart" --note "Not run yet" --target "tests/test_game.py:test_restart" --next "Run the focused test."
 ```
 
+For the same task ID, pass only changed fields and reuse the saved goal and state. For example, run `python scripts/harness_cli.py handoff my-app --task RESTART --next "Inspect the failing assertion."`. The CLI leaves identical records untouched.
+
 Use `--state blocked` for an explicit blocker or `--state in_review` for a pending formal review. Record the next decision or action in `--next`. On completion after checks pass, use `--state done` with `--next "Complete."`, or the closeout below. For a blocker before any edit, use a descriptive file value such as `"No files touched."`.
+
+#### Starting a new issue
+
+Use a new task ID and derive its goal and constraints from the new request. Carry forward only file or module locations from the previous issue. Leave the earlier patch, test results, dead ends, and proposed fix in that issue's records. Set the first action to reproduce the new bug or inspect the tests needed to reproduce it.
+
+Use memory to locate current boundaries and entry points. Reproduce the new failure on the active checkout. Read the tests covering the affected path and relevant variants, such as inheritance or deferred fields, before reusing an earlier implementation pattern. If you cannot reproduce it, record the blocker and missing evidence. Carry forward hypotheses and dead ends only when resuming the same issue.
 
 ### Verify project records
 
@@ -34,7 +47,10 @@ To write records together, run `python scripts/harness_cli.py finish <project> -
 
 ### Reusable memory
 
-Create a missing file with `python scripts/init_project.py <project> --only memory` only when saving a verified lesson. Use `## Decision | Topic`, `## Discovery | Topic`, or `## Pitfall | Topic` with **Takeaway**, **Applies when**, and **Evidence**. Mark outdated entries `[superseded]`. The optional `prune_memory.py` moves them to `memory-archive.md` when the notes exceed 200 lines. Keep task state and test logs in the handoff or review contract.
+Create a missing file with `python scripts/init_project.py <project> --only memory` only when saving a verified lesson. Keep only the title and actual entries in `memory.md`. Use `## Decision | Topic` for a durable choice, `## Discovery | Topic` for verified behavior, or `## Pitfall | Topic` for a failure to avoid. Give each entry **Takeaway**, **Applies when**, and **Evidence**. Mark outdated entries `[superseded]`. The optional `prune_memory.py` moves them to `memory-archive.md` when the notes exceed 200 lines. Keep task state and test logs in the handoff or review contract.
+
+- Use the component and observable behavior or symptom as lookup keys. Write one short sentence per field. Save the stable constraint, the conditions that make it relevant, and one verifiable evidence pointer. Keep the previous fix, call sequence, and investigation history out of memory.
+- Start from the current request and reproduce or trace the current behavior in the active checkout. Use matching memory to check a hypothesis. Treat old paths and symbols as evidence pointers. Set the entry aside if the current call path or conditions differ.
 
 For older projects, copy the current next action from historical records into a rolling handoff before resuming. Keep archived records for reference.
 

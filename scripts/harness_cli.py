@@ -18,8 +18,9 @@ from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_pro
 from prune_memory import DEFAULT_MAX_LINES, prune, read_record, replace_record
 from review_gate import change_paths, decision_for
 from verify_records import (
-    ROLLING_HANDOFF, contains_secret, field, handoff_size_error, markdown_lines,
-    meaningful, memory_notes, sections, verify_candidate, verify_project,
+    HANDOFF_DEAD_ENDS, HANDOFF_FACTS, HANDOFF_GOAL, HANDOFF_HYPOTHESIS, HANDOFF_NEXT, ROLLING_HANDOFF,
+    contains_secret, field, handoff_size_error, markdown_lines, meaningful, memory_notes, sections,
+    structured_handoff, verify_candidate, verify_project,
 )
 
 
@@ -42,19 +43,54 @@ def test_arguments(command: str) -> list[str]:
     return arguments
 
 
-def render_handoff(task: str, state: str, note: str, files: str, next_action: str, *, full: bool = False) -> bytes:
-    fields = (task, note, files, next_action)
+def render_handoff(
+    task: str, state: str, note: str, files: str, next_action: str, *,
+    full: bool = False, details: dict | None = None,
+) -> bytes:
+    dead_ends = details.get("dead_ends", []) if details is not None else []
+    extra = [details.get(key, "") for key in ("goal", "constraints", "status", "hypothesis", "target")] if details else []
+    fields = (task, note, files, next_action, *filter(None, extra), *dead_ends)
     if any(not meaningful(value) or not value.isprintable() or contains_secret(value) or "<!--" in value for value in fields):
         raise ValueError("Handoff fields must be printable single lines without secrets or Markdown comments")
-    record = (
-        f"{ROLLING_HANDOFF}\n- Current task: {task.strip()}\n- State: {state}\n\n"
-        f"## Work completed\n- {note.strip()}\n\n## Files\n- {files.strip()}\n\n"
-        f"## Next action\n- {next_action.strip()}\n"
-    )
+    record = f"{ROLLING_HANDOFF}\n- Current task: {task.strip()}\n- State: {state}\n\n"
+    if details is None:
+        record += (
+            f"## Work completed\n- {note.strip()}\n\n## Files\n- {files.strip()}\n\n"
+            f"## Next action\n- {next_action.strip()}\n"
+        )
+    else:
+        goal, constraints, status, hypothesis, target = extra
+        if not goal or (state != "done" and not target):
+            raise ValueError("Structured handoff needs --goal and, for unfinished work, --target")
+        status = status or note
+        record += f"## {HANDOFF_GOAL}\n- Task: {goal}\n"
+        if constraints:
+            record += f"- Constraints: {constraints}\n"
+        record += f"\n## {HANDOFF_FACTS}\n- Changed: {files.strip()}\n- Status: {status}\n"
+        if status != note:
+            record += f"- Progress: {note.strip()}\n"
+        if dead_ends:
+            record += f"\n## {HANDOFF_DEAD_ENDS}\n" + "\n".join(dead_ends) + "\n"
+        if hypothesis:
+            record += f"\n## {HANDOFF_HYPOTHESIS}\n- Hypothesis: {hypothesis}\n"
+        record += f"\n## {HANDOFF_NEXT}\n"
+        if target and state != "done":
+            record += f"- Target: {target}\n"
+        record += f"- Action: {next_action.strip()}\n"
     size_error = handoff_size_error(record, full=full)
     if size_error:
         raise ValueError(size_error)
     return record.encode("utf-8")
+
+
+def handoff_values(headings: dict[str, list[str]], details: dict | None) -> tuple[str, str, str]:
+    if details is not None:
+        return details["progress"] or details["status"], details["changed"], details["action"]
+    note, files, next_action = (
+        " ".join(line.removeprefix("- ") for line in headings.get(heading, []) if line.strip())
+        for heading in ("Work completed", "Files", "Next action")
+    )
+    return note, files, next_action
 
 
 def sync_handoff(project: Path, task: str, path_changed: str | None, result: str | None, *, full: bool = False) -> None:
@@ -69,16 +105,12 @@ def sync_handoff(project: Path, task: str, path_changed: str | None, result: str
     if meaningful(owner) and not same_task and old_state != "done":
         raise ValueError("An unfinished handoff belongs to a different task")
 
-    def value(heading: str, fallback: str) -> str:
-        lines = headings.get(heading, []) if same_task else []
-        return " ".join(line.removeprefix("- ") for line in lines if line.strip()) or fallback
-
     default_note = "Edits saved."
     default_next = "Inspect the diff and run focused tests."
     failure_next = "Inspect the failing checks and rerun them."
-    note = value("Work completed", default_note)
-    files = value("Files", "")
-    next_action = value("Next action", default_next)
+    details = structured_handoff(headings) if same_task else None
+    note, files, next_action = handoff_values(headings if same_task else {}, details)
+    note, next_action = note or default_note, next_action or default_next
     state = old_state if same_task and old_state in ("blocked", "in_review", "changes_requested") else "in_progress"
     if path_changed is not None:
         if " | " in path_changed:
@@ -94,7 +126,7 @@ def sync_handoff(project: Path, task: str, path_changed: str | None, result: str
             next_action = "Review the verified candidate before approval."
     elif result == "tests_failed" and next_action == default_next:
         next_action = failure_next
-    payload = render_handoff(task, state, note, files, next_action, full=full)
+    payload = render_handoff(task, state, note, files, next_action, full=full, details=details)
     if full and state == "done":
         _, errors = verify_project(project, full=True, updates={"handoff.md": payload})
         if errors:
@@ -155,11 +187,19 @@ def finish(args: argparse.Namespace, project: Path) -> int:
     originals = {"handoff.md": read_record(project / "handoff.md")}
     updates = {}
     if args.handoff is not None:
-        if args.handoff.splitlines()[:1] != [ROLLING_HANDOFF]:
+        if args.handoff.casefold().splitlines()[:1] != [ROLLING_HANDOFF.casefold()]:
             raise ValueError("Pass the complete # Rolling Handoff Markdown to --handoff")
-        if not meaningful(field(markdown_lines(args.handoff), "Current task")):
+        update = (args.handoff.rstrip() + "\n").encode("utf-8")
+        metadata, headings = handoff_sections(update)
+        if not meaningful(field(metadata, "Current task")):
             raise ValueError("Set Current task in --handoff")
-        updates["handoff.md"] = (args.handoff.rstrip() + "\n").encode("utf-8")
+        previous_metadata, previous_headings = handoff_sections(originals["handoff.md"] or b"")
+        previous = structured_handoff(previous_headings)
+        current = structured_handoff(headings)
+        if previous and field(previous_metadata, "Current task") == field(metadata, "Current task"):
+            if not current or current["goal"] != previous["goal"]:
+                raise ValueError("Keep the same goal when updating the current handoff task")
+        updates["handoff.md"] = update
     if args.review is not None:
         if not args.review.strip():
             raise ValueError("Pass the complete review Markdown to --review")
@@ -188,15 +228,16 @@ def finish(args: argparse.Namespace, project: Path) -> int:
     source = updates.get("handoff.md") or originals["handoff.md"] or b""
     metadata, headings = handoff_sections(source)
     if args.summary is not None:
-        if not source.startswith(ROLLING_HANDOFF.encode()):
+        if not metadata or metadata[0].casefold() != ROLLING_HANDOFF.casefold():
             raise ValueError("Save a rolling handoff before using --summary")
-        files = " ".join(line.removeprefix("- ") for line in headings.get("Files", []) if line.strip())
-        next_action = " ".join(line.removeprefix("- ") for line in headings.get("Next action", []) if line.strip())
+        details = structured_handoff(headings)
+        _, files, next_action = handoff_values(headings, details)
         state = field(metadata, "State")
         if (args.records_only or args.mode == "full") and not args.require_handoff:
             state, next_action = "done", "Complete."
         updates["handoff.md"] = render_handoff(
-            field(metadata, "Current task"), state, args.summary, files, next_action, full=args.mode == "full",
+            field(metadata, "Current task"), state, args.summary, files, next_action,
+            full=args.mode == "full", details=details,
         )
 
     full = args.mode == "full"
@@ -216,6 +257,8 @@ def finish(args: argparse.Namespace, project: Path) -> int:
     if updates:
         project.mkdir(parents=True, exist_ok=True)
         for name, payload in updates.items():
+            if name == "handoff.md" and payload == originals[name]:
+                continue
             replace_record(project / name, originals[name], payload)
     if args.memory_updated or "memory.md" in updates:
         prune(project, DEFAULT_MAX_LINES)
@@ -229,15 +272,20 @@ def main() -> int:
     commands = parser.add_subparsers(dest="action", required=True)
     start = commands.add_parser("start", help="Print startup context")
     end = commands.add_parser("finish", help="Run the recorded test command and verify records")
-    roll = commands.add_parser("handoff", help="Overwrite the rolling handoff")
+    roll = commands.add_parser("handoff", help="Save or update the rolling handoff")
     roll.add_argument("project")
     roll.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     roll.add_argument("--task", required=True)
-    roll.add_argument("--note", required=True)
-    roll.add_argument("--files", required=True)
-    roll.add_argument("--next", required=True, dest="next_action")
-    roll.add_argument("--state", choices=("in_progress", "blocked", "in_review", "changes_requested", "done"),
-                      default="in_progress")
+    roll.add_argument("--note", help="Progress note")
+    roll.add_argument("--files", help="Files changed or pointers needed to resume")
+    roll.add_argument("--next", dest="next_action", help="Next atomic action")
+    roll.add_argument("--goal", help="Stable goal for the task")
+    roll.add_argument("--constraints", help="Hard constraints")
+    roll.add_argument("--status", help="Last verified check and result")
+    roll.add_argument("--dead-end", action="append", help="A failed approach and its observed failure")
+    roll.add_argument("--hypothesis", help="An unverified hypothesis to check before editing")
+    roll.add_argument("--target", help="Path and symbol for the next action")
+    roll.add_argument("--state", choices=("in_progress", "blocked", "in_review", "changes_requested", "done"))
     sync = commands.add_parser("sync-handoff", help="Record a persisted edit or session result")
     sync.add_argument("project")
     sync.add_argument("--task", required=True)
@@ -297,13 +345,38 @@ def main() -> int:
         if args.action == "handoff":
             path = project / "handoff.md"
             full = "full" in (args.profile, workflow_profile(root=root))
-            payload = render_handoff(args.task, args.state, args.note, args.files, args.next_action, full=full)
-            if args.state == "done" and full:
+            previous = read_record(path)
+            metadata, headings = handoff_sections(previous or b"")
+            same_task = field(metadata, "Current task") == args.task
+            details = structured_handoff(headings) if same_task else None
+            if details and args.goal is not None and args.goal.strip() != details["goal"]:
+                raise ValueError("Keep the same goal when updating the current handoff task")
+            note, files, next_action = handoff_values(headings if same_task else {}, details)
+            state = args.state or (field(metadata, "State") if same_task else "") or "in_progress"
+            if args.status and not (details and details["progress"]):
+                note = args.status
+            note = args.note if args.note is not None else note
+            files = args.files if args.files is not None else files
+            if args.next_action is not None:
+                next_action = args.next_action
+            elif args.state == "done" and same_task:
+                next_action = "Complete."
+            if not same_task and not all((note, files, next_action)):
+                raise ValueError("A new handoff task needs --files, --next, and --note or --status")
+            changes = {key: getattr(args, key).strip() for key in ("goal", "constraints", "status", "hypothesis", "target")
+                       if getattr(args, key) is not None}
+            if args.dead_end:
+                changes["dead_ends"] = [f"- [X] {item.strip()}" for item in args.dead_end]
+            if changes:
+                details = {**(details or {}), **changes}
+            payload = render_handoff(args.task, state, note, files, next_action, full=full, details=details)
+            if state == "done" and full:
                 _, errors = verify_project(project, full=True, updates={"handoff.md": payload})
                 if errors:
                     raise ValueError("\n".join(errors))
-            project.mkdir(parents=True, exist_ok=True)
-            replace_record(path, read_record(path), payload)
+            if payload != previous:
+                project.mkdir(parents=True, exist_ok=True)
+                replace_record(path, previous, payload)
             return 0
         profile = workflow_profile(args.profile, root=root)
         if args.action == "finish":

@@ -565,3 +565,35 @@ Reran the same SymPy issues, prompts, and base commits with `gpt-6-luna` High on
 Direct fixed the target test for `23117` but broke the existing `test_array_negative_indices` regression check. Both Lite runs stayed lightweight and returned one gate decision each. Full had independent `APPROVED` verdicts and completed closeout on both issues. Compared with Direct, Lite used 15.4% more total tokens and 28.3% more uncached input, with one additional shell call across the two issues.
 
 None of the Lite or Full runs invoked `repo_map.py`, and neither Lite run needed a handoff. The comparison therefore measures the current workflows on these two issues. It does not isolate the wider map budget or the handoff limit. Uncached input % uses all input tokens as the denominator. Wall time excludes official grading. Raw usage, patches, and official reports are in `swebench-luna-high-dynamic-map-20261204/` beside the harness checkout.
+
+## SWE-bench Lite two-session Django sprint · GPT-6 Luna High
+
+Ran `django__django-13158` followed by `django__django-16910` with fresh Codex CLI 0.173.0 sessions for Direct, Lite, and Full. Each arm switched to the second issue's official base commit after exporting its first patch. Lite and Full retained their rolling handoff and memory unchanged across that switch and read both files on the first tool call of session 2. Their session 1 handoffs were 924 characters and 779 UTF-8 bytes respectively. All arms passed the requested local Django suites. Full obtained independent approval for both patches.
+
+SWE-bench 5.0.2 graded all six patches in Linux Docker. The per-issue cells show target checks (`FAIL_TO_PASS`) and regression checks (`PASS_TO_PASS`).
+
+| Workflow | Issues resolved | 13158 target / regression | 16910 target / regression | Total tokens | Uncached input | Shell calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 1/1 · 29/29 | 2/2 · 36/36 | 852,162 | 75,847 | 22 |
+| Lite | 1/2 | 1/1 · 29/29 | 1/2 · 36/36 | 2,018,449 | 93,732 | 49 |
+| Full | 2/2 | 1/1 · 29/29 | 2/2 · 36/36 | 2,676,451 | 174,516 | 51 |
+
+Lite missed `test_inheritance_deferred2` on `16910`. Accessing deferred fields on inherited related objects made zero queries where the official test expected two. The 36 existing regression checks passed. This sprint had one run per workflow and issue. The raw session metrics, patches, and official comparison are in `swebench-django-sprint-structured-luna-20261204/` beside the harness checkout.
+
+## SWE-bench Lite Django sprint rerun after Lite guidance changes · GPT-6 Luna High
+
+Reran the two Django issues with the same base commits, prompts, local test commands, and Codex CLI 0.173.0. Lite and Full used the working tree based on `1fc11e2` with the structured handoff, cross-issue memory rules, and guidance to reuse loaded context and the existing test runner. Each issue still ran once per workflow. All six patches applied to the correct base and were graded by SWE-bench 5.0.2 in Linux Docker.
+
+Each triplet is session 1 / session 2 / sum. Uncached input % is the summed uncached input divided by the summed input tokens.
+
+| Workflow | Issues resolved | Total tokens | Uncached input | Uncached input % | Shell calls | Summed agent wall time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 221,977 / 353,535 / 575,512 | 21,283 / 42,444 / 63,727 | 11.18% | 8 / 6 / 14 | 144.95 s |
+| Lite | 1/2 | 590,871 / 949,881 / 1,540,752 | 44,964 / 43,875 / 88,839 | 5.83% | 19 / 22 / 41 | 371.78 s |
+| Full | 2/2 | 1,763,351 / 3,012,005 / 4,775,356 | 121,391 / 125,366 / 246,757 | 5.21% | 35 / 51 / 86 | 1,004.75 s |
+
+Direct and Full passed both target and regression checks on both issues. Lite passed `16910` (2/2 target and 36/36 regression) but failed `test_union_none` on `13158` (0/1 target and 29/29 regression). The Lite patch returned no rows when the official test expected `[0, 1, 8, 9]` for a union with an empty combined queryset. All arms passed the requested local suites. Both Full patches received independent approval.
+
+Lite and Full read the handoff and memory on the first tool call of session 2. Their session 1 handoffs measured 1,205 characters and 812 UTF-8 bytes respectively. The checksums matched across the base switch. Lite skipped `start` in session 2. Against the previous Lite sprint, its total tokens fell 23.7%, uncached input fell 5.2%, and shell calls fell from 49 to 41. The official score remained 1/2, with the missed issue changing from `16910` to `13158`. Direct also used fewer tokens in the rerun, so the comparison does not isolate the effect of the guidance.
+
+Raw metrics, patches, and official reports are in `swebench-django-sprint-lean-luna-20261204/` beside the harness checkout.

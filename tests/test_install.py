@@ -46,7 +46,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertIn("handoff.md: missing Current task", failed.stderr)
 
-    def test_lite_generates_a_fresh_map_without_editing_instructions(self):
+    def test_lite_reinstall_leaves_user_instructions_unchanged_after_code_edits(self):
         instructions = self.project / "AGENTS.md"
         instructions.write_bytes(b"# User instructions\r\n")
         source = self.project / "app.py"
@@ -56,16 +56,7 @@ class InstallerTests(unittest.TestCase):
         initial = instructions.read_bytes()
         self.assertTrue(initial.startswith(b"# User instructions\r\n"))
         self.assertNotIn(b"Repo map (Python)", initial)
-        map_command = (sys.executable, self.installed / "scripts" / "repo_map.py", self.project)
-        self.assertIn("app.py: before()", self.run_command(*map_command, check=True).stdout)
-
         source.write_text("def after(): pass\n", encoding="utf-8")
-        refreshed = self.run_command(*map_command, check=True).stdout
-        self.assertIn("app.py: after()", refreshed)
-        self.assertNotIn("app.py: before()", refreshed)
-        cache = self.project / ".agents" / "cache" / "repo_map.txt"
-        self.assertEqual(cache.read_text(encoding="utf-8"), refreshed)
-        self.run_command("git", "check-ignore", "--", str(cache), check=True)
         self.run_command(*command, check=True)
         self.assertEqual(instructions.read_bytes(), initial)
 

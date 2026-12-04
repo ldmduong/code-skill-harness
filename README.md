@@ -42,14 +42,9 @@ Lite is the default and handles ordinary work in one pass. Small tasks can use a
 
 Ask for **Full** when you need formal review for a task, or install with `--profile full` to make it the project default.
 
-Generate a Python repo map at intake when you need help locating code. Run these commands from the installed harness root or a standalone harness checkout.
-
-- **Lite:** `python scripts/repo_map.py <workspace> --profile lite`. Print up to 5,000 characters and refresh the Git-ignored `.agents/cache/repo_map.txt` in the target workspace.
-- **Full:** `python scripts/repo_map.py <workspace> --profile full --keyword "inventory reservation" --path src/inventory.py`. Rank Python files by task terms, paths, and AST symbols. Show signatures for matches and directory names for the remaining files. The budget adapts from 2,000 to 4,000 estimated tokens. Use `--max-tokens` to set a budget in that range.
-
 ## Project records
 
-The agent keeps reusable lessons in memory.md and points to unfinished work in a rolling handoff. The handoff allows up to 1,400 characters in Lite and 399 UTF-8 bytes in Full. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
+The agent keeps reusable lessons in memory.md and points to unfinished work in a rolling handoff. The handoff allows up to 1,400 characters in Lite and 900 UTF-8 bytes in Full. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
 
 When installed at the root of a Git checkout, the installer registers the trusted source in that checkout's local Git configuration. `coding-agent-py` discovers the installation automatically when you use `agent run`. The runtime checks the actual candidate before completion. Changes without a trusted classification wait for review. After inspecting the verified diff, run `agent approve <run-id> <candidate-sha>`. Registration is local to the checkout, so run the installer once on a new clone.
 

@@ -1,5 +1,6 @@
 from hashlib import sha256
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -182,6 +183,75 @@ class RollingHandoffTests(unittest.TestCase):
         self.project = Path(directory.name) / "project"
         self.handoff = self.project / "handoff.md"
 
+    def test_handoff_updates_only_supplied_fields_and_skips_identical_writes(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        root = self.project.parent.resolve()
+        handoff = root / "projects" / "example" / "handoff.md"
+        base = [sys.executable, "-B", script, f"--runtime-root={root}", "handoff", "example"]
+        task = [*base, "--task", "TASK-1"]
+        subprocess.run([
+            *task, "--goal", "Restore load behavior.", "--constraints", "Keep the schema.",
+            "--state", "blocked", "--files", "src/app.py:load", "--target", "tests/test_app.py:test_load",
+            "--status", "Test environment unavailable.", "--next", "Restore the test environment.",
+        ], capture_output=True, text=True, check=True)
+
+        update = [*task, "--status", "pytest tests/test_app.py -> 1", "--next", "Inspect the assertion."]
+        subprocess.run(update, capture_output=True, text=True, check=True)
+        saved = handoff.read_bytes()
+        for value in (b"Restore load behavior.", b"Keep the schema.", b"State: blocked", b"src/app.py:load",
+                      b"tests/test_app.py:test_load", b"pytest tests/test_app.py -> 1", b"Inspect the assertion."):
+            self.assertIn(value, saved)
+        self.assertNotIn(b"Test environment unavailable.", saved)
+
+        os.utime(handoff, (1_600_000_000, 1_600_000_000))
+        modified = handoff.stat().st_mtime_ns
+        subprocess.run(update, capture_output=True, text=True, check=True)
+        self.assertEqual(handoff.stat().st_mtime_ns, modified)
+        subprocess.run([
+            *base[:4], "finish", "example", "--records-only", "--require-handoff", "--handoff", saved.decode("utf-8"),
+        ], capture_output=True, text=True, check=True)
+        self.assertEqual(handoff.stat().st_mtime_ns, modified)
+        result = subprocess.run([*base, "--task", "TASK-2", "--next", "Run new checks."],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("A new handoff task needs", result.stderr)
+        self.assertEqual(handoff.read_bytes(), saved)
+
+    def test_structured_handoff_survives_sync_and_summary(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        root = self.project.parent.resolve()
+        project = root / "projects" / "example"
+        base = [sys.executable, "-B", script, f"--runtime-root={root}"]
+        roll = [
+            *base, "handoff", "example", "--task", "TASK-1", "--files", "src/app.py:load",
+            "--note", "pytest tests/test_app.py -> 1", "--target", "tests/test_app.py:test_load",
+            "--next", "Reproduce the load failure.",
+        ]
+        subprocess.run([
+            *roll, "--goal", "Restore load behavior.", "--constraints", "Keep the schema.",
+            "--dead-end", "Retried the write -> duplicate rows.",
+            "--hypothesis", "The loader may skip initialization.",
+        ], capture_output=True, text=True, check=True)
+        handoff = project / "handoff.md"
+        before = handoff.read_bytes()
+        rejected = subprocess.run([*roll, "--goal", "Change unrelated behavior."], capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn("Keep the same goal", rejected.stderr)
+        self.assertEqual(handoff.read_bytes(), before)
+
+        sync_handoff(project, "TASK-1", "tests/test_app.py:test_load", None)
+        subprocess.run([
+            *base, "finish", "example", "--records-only", "--require-handoff", "--summary", "Regression added.",
+        ], capture_output=True, text=True, check=True)
+        updated = handoff.read_text(encoding="utf-8")
+        for value in ("Restore load behavior.", "Keep the schema.", "pytest tests/test_app.py -> 1",
+                      "[X] Retried the write", "may skip initialization", "Regression added.",
+                      "src/app.py:load | tests/test_app.py:test_load"):
+            self.assertIn(value, updated)
+        pack = context_pack(project, None, [], handoff_task="TASK-1", profile="lite")
+        self.assertIn("Next: tests/test_app.py:test_load", pack)
+        self.assertNotIn("may skip initialization", pack)
+
     def test_lite_handoff_accepts_1400_characters_and_preserves_previous_on_failure(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
         root = self.project.parent.resolve()
@@ -199,14 +269,27 @@ class RollingHandoffTests(unittest.TestCase):
         subprocess.run(paused, capture_output=True, text=True, check=True)
         for arguments, message in (
             ([*command, "--note", note + "ế"], "maximum of 1400"),
-            ([*command, "--note", note, "--profile", "full"], "maximum of 399"),
-            ([*paused, "--mode", "full"], "maximum of 399"),
+            ([*command, "--note", note, "--profile", "full"], "maximum of 900"),
+            ([*paused, "--mode", "full"], "maximum of 900"),
         ):
             with self.subTest(message=message):
                 result = subprocess.run(arguments, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
                 self.assertEqual(handoff.read_bytes(), saved)
+
+    def test_full_handoff_enforces_the_utf8_byte_boundary(self):
+        details = {"goal": "Restore load behavior.", "target": "tests/test_app.py:test_load"}
+
+        def render(note):
+            return render_handoff("TASK-1", "in_progress", note, "src/app.py:load", "Rerun the check.",
+                                  full=True, details=details)
+
+        remaining = 900 - len(render("x")) + 1
+        note = "ế" * (remaining // 3) + "x" * (remaining % 3)
+        self.assertEqual(len(render(note)), 900)
+        with self.assertRaisesRegex(ValueError, "maximum of 900"):
+            render(note + "x")
 
     def test_sync_preserves_notes_and_refuses_to_overwrite_another_run(self):
         sync_handoff(self.project, "Run 1", None, "completed")

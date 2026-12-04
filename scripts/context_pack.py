@@ -15,7 +15,7 @@ from prune_memory import read_record
 from review_gate import TRACKING_FILES
 from verify_records import (
     ROLLING_HANDOFF, STATES, contains_secret, field, git, markdown_lines, meaningful,
-    memory_notes, sections,
+    memory_notes, sections, structured_handoff,
 )
 
 
@@ -155,9 +155,18 @@ def handoff_context(project: Path, task: str) -> dict[str, str]:
     lines = matching_handoff(project, task)
     state = field(lines, "State").lower()
     headings = sections(lines)
-    completed = first_note(headings.get("Work completed", []))
-    files = first_note(headings.get("Files", []))
-    next_action = first_note(headings.get("Next action", []))
+    structured = structured_handoff(headings)
+    if structured is None:
+        completed = first_note(headings.get("Work completed", []))
+        files = first_note(headings.get("Files", []))
+        next_action = first_note(headings.get("Next action", []))
+    else:
+        completed = first_note([structured["status"]])
+        files = first_note([structured["changed"]])
+        next_action = first_note([structured["action"]])
+        target = first_note([structured["target"]])
+        if target and next_action:
+            next_action = f"{target} | {next_action}"
     stop = first_note(headings.get("Blockers and open questions", []))
     if not next_action or state == "blocked":
         stop = stop or first_note([field(lines, "Stop reason")])
@@ -333,8 +342,8 @@ def context_pack(
         max_tokens = min(max_tokens or LITE_BUDGET, LITE_BUDGET)
     saved_memory = (read_record(project / "memory.md") or b"").decode("utf-8-sig")
     rolling = read_record(project / "handoff.md") or b""
-    is_rolling = rolling.startswith(ROLLING_HANDOFF.encode())
     metadata, headings = handoff_sections(rolling)
+    is_rolling = bool(metadata) and metadata[0].casefold() == ROLLING_HANDOFF.casefold()
     task_id = field(metadata, "Current task")
     if handoff_task is not None and task_id != handoff_task:
         metadata, headings, task_id, is_rolling = [], {}, "", False

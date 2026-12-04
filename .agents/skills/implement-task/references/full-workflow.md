@@ -26,7 +26,7 @@ In the full workflow, keep a task in `in_review` while a matching review is pend
 
 ## Task loop and stop conditions
 
-In the full workflow, choose one goal and plan the next step. Act on that step, observe the result, verify it against the acceptance criteria, and remember the evidence in the rolling handoff. Repeat only when there is a concrete next action within scope and the run's limits allow it.
+In the full workflow, choose one goal and plan the next step. Act, verify the result against the acceptance criteria, and save resumable progress when an event warrants a [handoff update](project-records.md#session-handoff). Repeat only while a concrete next action remains within scope and the run's limits allow it.
 
 - **Complete:** The required checks pass, the approval matches the current task, review round, and candidate, and the completion rules in step 7 are met.
 - **Wait for review:** Keep `in_review` while the candidate or matching verdict is pending. Record what is needed to resume.
@@ -46,11 +46,9 @@ Use the plan or request for criteria and the review record for prior verdicts. S
 - Otherwise, resume the active task in the rolling handoff with its recorded scope and acceptance criteria. Continue implementation for `in_progress`, address findings for `changes_requested`, and resume from step 6 for `in_review`. Keep a pending review on the task; it does not move selection to the next `todo` item.
 - When the rolling handoff points to a `blocked` task, check its recorded resume condition. If it is met, continue from the first unfinished step. Otherwise, report the blocker and use the handoff.
 - When there is no active task, prioritize an open Critical or High finding tied to the current project and a real task, then the first `todo` task whose dependencies are complete.
-- Record the selected task, its state, and its start or resume point in the rolling handoff. Keep a task already waiting for review in `in_review`.
+- Reuse a matching rolling handoff. Keep a task already waiting for review in `in_review`.
 
 ### 3. Understand the change
-
-If Python discovery needs a broader map, run `python scripts/repo_map.py <workspace> --profile full --keyword "<task terms>" --path <likely-file>`. Repeat `--path` for known files. Use the ranked signatures to direct reads.
 
 Use the context pack's memory headings to find relevant entries. Check their repository, conditions, and evidence against the current checkout before acting. Use the current request, repository instructions, and source plan to resolve conflicts.
 
@@ -58,7 +56,7 @@ Read and trace the relevant code. Use [read-code](../../read-code/SKILL.md) when
 
 ### 4. Implement
 
-Stay within the selected task. Report useful out-of-scope findings separately. Follow the repository's conventions, use a task or finding ID in commit messages when committing, and overwrite the handoff after meaningful edits and before tests or review.
+Stay within the selected task. Report useful out-of-scope findings separately. Follow the repository's conventions and use a task or finding ID in commit messages when committing. Save progress at the [handoff events](project-records.md#session-handoff).
 
 When the task adds or changes a deliberate `shortcut:`, record its file and line, known limit, and the condition for revisiting it in that task's log. Carry it into the handoff if it affects the next action.
 
