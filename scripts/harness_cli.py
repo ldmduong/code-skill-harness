@@ -56,7 +56,7 @@ def render_handoff(task: str, state: str, note: str, files: str, next_action: st
     return record
 
 
-def sync_handoff(project: Path, task: str, path_changed: str | None, result: str | None) -> None:
+def sync_handoff(project: Path, task: str, path_changed: str | None, result: str | None, *, full: bool = False) -> None:
     path = project / "handoff.md"
     previous = read_record(path)
     metadata, headings = handoff_sections(previous or b"")
@@ -94,6 +94,10 @@ def sync_handoff(project: Path, task: str, path_changed: str | None, result: str
     elif result == "tests_failed" and next_action == default_next:
         next_action = failure_next
     payload = render_handoff(task, state, note, files, next_action)
+    if full and state == "done":
+        _, errors = verify_project(project, full=True, updates={"handoff.md": payload})
+        if errors:
+            raise ValueError("\n".join(errors))
     if payload != previous:
         project.mkdir(parents=True, exist_ok=True)
         replace_record(path, previous, payload)
@@ -162,7 +166,7 @@ def finish(args: argparse.Namespace, project: Path) -> int:
         files = " ".join(line.removeprefix("- ") for line in headings.get("Files", []) if line.strip())
         next_action = " ".join(line.removeprefix("- ") for line in headings.get("Next action", []) if line.strip())
         state = field(metadata, "State")
-        if args.records_only and not args.require_handoff:
+        if (args.records_only or args.mode == "full") and not args.require_handoff:
             state, next_action = "done", "Complete."
         updates["handoff.md"] = render_handoff(field(metadata, "Current task"), state, args.summary, files, next_action)
 
@@ -248,17 +252,22 @@ def main() -> int:
             print(json.dumps(decision_for(change_paths(paths), workflow_profile(root=root), self_check=args.verified)))
             return 0
         if args.action == "sync-handoff":
-            sync_handoff(project, args.task, args.file, args.result)
+            full = args.result in ("verified", "completed") and workflow_profile(root=root) == "full"
+            sync_handoff(project, args.task, args.file, args.result, full=full)
             return 0
         if args.action == "handoff":
             path = project / "handoff.md"
             payload = render_handoff(args.task, args.state, args.note, args.files, args.next_action)
+            if args.state == "done" and workflow_profile(root=root) == "full":
+                _, errors = verify_project(project, full=True, updates={"handoff.md": payload})
+                if errors:
+                    raise ValueError("\n".join(errors))
             project.mkdir(parents=True, exist_ok=True)
             replace_record(path, read_record(path), payload)
             return 0
         profile = workflow_profile(args.profile, root=root)
         if args.action == "finish":
-            args.mode = args.mode or profile
+            args.mode = "full" if "full" in (args.mode, profile, workflow_profile(root=root)) else "lite"
             return finish(args, project)
         sys.stdout.reconfigure(encoding="utf-8", newline="\n")
         terms = [*args.keyword, sys.stdin.read()] if args.keyword_stdin else args.keyword

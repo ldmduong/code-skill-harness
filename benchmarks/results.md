@@ -441,3 +441,29 @@ One fresh Codex CLI 0.173.0 session per arm used GPT-6.2 Sol High on `sympy__sym
 All three added empty slots to `Printable` and a regression check for `Symbol.__dict__`. They reported successful isolated class-layout and diff checks. Local SymPy tests were blocked by missing `mpmath`; SWE-bench ran its tests independently in Linux Docker and resolved all three patches. Lite used the lightweight route. Full selected formal review and produced no review record, so its formal closeout remains unverified.
 
 Total tokens include cached input. The preliminary Windows runs produced empty patches because shell execution was blocked. This table uses the fresh WSL runs. Artifacts are in `swebench-direct-lite-full-linux-20261203/` beside the harness checkout. This single issue measures one run per profile.
+
+### SWE-bench Lite · Two new issues · Direct, Lite, and Full · 2026-12-04
+
+Ran one fresh Codex CLI 0.173.0 session per profile for each issue using GPT-6.2 Sol High. The three arms for each issue overlapped and received the same prompt, base commit, and WSL workspace-write sandbox. Agent-side checks used Python 3.14.4 with mpmath 1.3.0 and pytest 8.4.2. Direct used the upstream checkout. Lite and Full used empty-record installations from Skill-harness working tree `be60e99` plus the Full closeout guard. User configuration was ignored. Official SWE-bench 5.0.2 graded the patches separately in Linux Docker.
+
+- `sympy__sympy-23117`, empty array construction, base `c5cef2499d6eed024b0db5c792d6ec7c53baa470`.
+- `sympy__sympy-24213`, addition of quantities with equivalent dimensions, base `e8c22f6eac7314be8d92590bfff92ced79ee03e2`.
+
+| Issue | Workflow | SWE-bench | Fix / regression checks | Source +/− | Tests +/− | Input tokens | Uncached input | Output tokens | Total tokens | Agent wall time |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 23117 | Direct | Resolved | 1/1 · 3/3 | +6/−2 | +16/−0 | 543,760 | 58,768 | 2,895 | 546,655 | 123.23 s |
+| 23117 | Lite | Resolved | 1/1 · 3/3 | +6/−2 | +18/−0 | 856,786 | 42,962 | 3,712 | 860,498 | 151.31 s |
+| 23117 | Full | Resolved | 1/1 · 3/3 | +10/−4 | +23/−0 | 1,342,200 | 58,232 | 10,335 | 1,352,535 | 319.35 s |
+| 24213 | Direct | Resolved | 1/1 · 31/31 | +5/−1 | +5/−0 | 830,690 | 42,978 | 4,405 | 835,095 | 177.00 s |
+| 24213 | Lite | Resolved | 1/1 · 31/31 | +5/−1 | +17/−1 | 566,563 | 47,395 | 3,878 | 570,441 | 144.62 s |
+| 24213 | Full | Resolved | 1/1 · 31/31 | +5/−1 | +18/−2 | 1,775,154 | 96,562 | 9,935 | 1,785,089 | 338.81 s |
+
+Lite stayed lightweight on both issues. Full completed both closeouts with `APPROVED` self-reviews and `done` handoffs. An independent check matched each review manifest hash to the recorded snapshot ID, matched its path list to the graded patch, and matched all final file hashes. Full also changed the LaTeX and pretty printers and their tests in the empty-array case, bringing the patch to six files compared with two for Direct and Lite. The official pass counts were equal across all arms.
+
+| Workflow | Issues resolved | Total tokens | Uncached input | Sum of agent wall times |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 1,381,750 | 101,746 | 300.23 s |
+| Lite | 2/2 | 1,430,939 | 90,357 | 295.93 s |
+| Full | 2/2 | 3,137,624 | 154,794 | 658.16 s |
+
+Lite used 3.6% more total tokens and 11.2% less uncached input than Direct, with similar summed wall time. Full used 2.19× Lite's total tokens and 2.22× its summed wall time. Agent timings include concurrent execution effects and exclude grading. This comparison covers two issues from one repository with one run per issue and profile. Patches, usage, and official reports are in `swebench-two-20261204/` beside the harness checkout.

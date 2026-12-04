@@ -192,6 +192,29 @@ def validate_records(texts: dict[str, str], *, require_handoff: bool = False) ->
     return errors
 
 
+def review_closeout_error(review: str, task: str) -> str:
+    if not review.strip():
+        return "code-review.md: Full closeout requires a review record; save an approved review or pause the task"
+    rounds = "\n".join(sections(markdown_lines(review)).get("Review rounds", []))
+    entries = re.split(r"^\s*###\s+(.+)$", rounds, flags=re.M)
+    task_heading = re.compile(rf"Review {re.escape(task)}\s+·\s+Round [1-9]\d*\s+·\s+\S.*")
+    matching = [body.splitlines() for title, body in zip(entries[1::2], entries[2::2])
+                if task_heading.fullmatch(title.strip())]
+    if not matching or field(matching[-1], "Verdict") != "APPROVED":
+        return "code-review.md: the latest review round for the current task must be APPROVED"
+    latest = matching[-1]
+    snapshot = field(latest, "Snapshot ID")
+    commit_range = field(latest, "Commit range")
+    sha = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
+    if bool(snapshot) == bool(commit_range) or not (
+        re.fullmatch(r"sha256:[0-9a-f]{64}", snapshot) or re.fullmatch(rf"{sha}\.\.{sha}", commit_range)
+    ):
+        return "code-review.md: approved round must identify a snapshot or full commit range"
+    if not meaningful(field(latest, "Test evidence")):
+        return "code-review.md: approved round must include test evidence"
+    return ""
+
+
 def verify_project(
     project: Path, full: bool, require_handoff: bool = False, *, updates: dict[str, bytes] | None = None,
 ) -> tuple[int, list[str]]:
@@ -211,8 +234,12 @@ def verify_project(
             continue
         except (OSError, UnicodeError):
             errors.append(f"{name}: could not read a UTF-8 record")
-    if full and not meaningful(field(markdown_lines(texts.get("handoff.md", "")), "Current task")):
-        errors.append("handoff.md: missing Current task")
+    if full:
+        task = field(markdown_lines(texts.get("handoff.md", "")), "Current task")
+        if not meaningful(task):
+            errors.append("handoff.md: missing Current task")
+        if not require_handoff and (review_error := review_closeout_error(texts.get("code-review.md", ""), task)):
+            errors.append(review_error)
     return len(texts), errors + validate_records(texts, require_handoff=require_handoff)
 
 
@@ -294,7 +321,7 @@ def main() -> int:
             parser.error("provide a project, --staged, or --base")
         try:
             project = project_directory(args.project)
-            mode = args.mode or workflow_profile()
+            mode = "full" if "full" in (args.mode, workflow_profile()) else "lite"
         except (ValueError, OSError, RuntimeError) as error:
             parser.error(str(error))
         if (mode == "full" or args.require_handoff) and not project.is_dir():

@@ -32,6 +32,8 @@ python -B benchmarks/run.py compare stock-reservation --runs 3 --output eval.jso
 
 The agent command runs once per arm in a fresh copy of the same fixture and receives the same prompt on stdin. The Harness arm gets the local harness installation. Both arms keep the graders outside the task workspace. Repeat order alternates between Direct and Harness. Use the same agent settings and ambient configuration for every arm.
 
+Add `--profile full` before `--agent` to test Full. The runner checks the review record after the agent returns. If the latest review for the active task lacks approval, the report preserves the behavioral grade and marks the workflow `closeout_blocked`.
+
 The JSON report includes grader evidence, fixture and grader hashes, the harness snapshot hash, agent and grading wall times, and usage from JSONL `turn.completed` events when available. Review counts and partial usage before comparing totals. Agent wall time excludes setup and grading.
 
 The bundled cases cover stock reservation, export retries, an invoice endpoint, and activity refactoring. The activity grader checks behavior and test strength. Inspect its shared implementation and maintainability in the diff. Historical resume cases and companion repositories use the procedures in [cases.md](cases.md).

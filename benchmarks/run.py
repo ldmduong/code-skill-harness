@@ -15,6 +15,11 @@ from time import perf_counter
 
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent / "scripts"))
+from init_project import PROFILES, project_directory
+from verify_records import verify_project
+
+
 CASES = {
     "stock-reservation": ("STOCK-RESERVATION-01", ("stock_reservation.py",), "fail"),
     "export-retry": ("EXPORT-RETRY-01", ("export_retry.py",), "fail"),
@@ -101,14 +106,14 @@ def reported_usage(stdout: str) -> dict | None:
             "total_tokens": input_tokens + output_tokens, "events": len(counts)}
 
 
-def trial(case: str, variant: str, agent: list[str], prompt: str, timeout: float) -> dict:
+def trial(case: str, variant: str, agent: list[str], prompt: str, timeout: float, profile: str) -> dict:
     with TemporaryDirectory(prefix="skill-eval-") as directory:
         target = Path(directory) / case
         shutil.copytree(fixture(case), target)
         installed_hash = None
         if variant == "harness":
             install = subprocess.run(
-                [sys.executable, "-E", "-B", str(ROOT.parent / "scripts/install.py"), str(target)],
+                [sys.executable, "-E", "-B", str(ROOT.parent / "scripts/install.py"), str(target), "--profile", profile],
                 cwd=target, capture_output=True, encoding="utf-8", errors="replace", timeout=60,
             )
             if install.returncode:
@@ -135,7 +140,16 @@ def trial(case: str, variant: str, agent: list[str], prompt: str, timeout: float
         if result.returncode:
             return {"status": "agent_error", "detail": result.stderr[-2000:],
                     "usage_partial": metrics["usage"] is not None, **metrics}
-        return {**submitted(case, target), **metrics}
+        grading = submitted(case, target)
+        if variant == "harness" and profile == "full":
+            try:
+                project = project_directory(case, root=target / ".skill-harness")
+                _, errors = verify_project(project, full=True)
+            except ValueError as error:
+                errors = [str(error)]
+            if errors:
+                grading.update(grade_status=grading["status"], status="closeout_blocked", closeout_errors=errors)
+        return {**grading, **metrics}
 
 
 def summary(rows: list[dict]) -> dict:
@@ -164,6 +178,7 @@ def main() -> int:
     grading.add_argument("submissions", nargs="+", metavar="LABEL=PATH")
     compare.add_argument("--runs", type=int, default=1)
     compare.add_argument("--timeout", type=float, default=300)
+    compare.add_argument("--profile", choices=PROFILES, default="lite", help="Profile for the harness arm")
     compare.add_argument("--agent", nargs=argparse.REMAINDER, required=True, help="Agent command and arguments, last")
     args = parser.parse_args()
     rows = []
@@ -196,12 +211,15 @@ def main() -> int:
                 parser.error("the agent executable was not found")
             agent = [str(Path(executable).resolve()), *args.agent[1:]]
             prompt = task_prompt(args.case)
+            if args.profile == "full":
+                prompt += f"If the workflow requires project records, use the project slug {args.case}.\n"
+            report["harness_profile"] = args.profile
             report["agent_executable"] = Path(agent[0]).name
             report["prompt_sha256"] = sha256(prompt.encode()).hexdigest()
             for repetition in range(1, args.runs + 1):
                 for variant in VARIANTS if repetition % 2 else reversed(VARIANTS):
                     rows.append({"variant": variant, "repeat": repetition,
-                                 **trial(args.case, variant, agent, prompt, args.timeout)})
+                                 **trial(args.case, variant, agent, prompt, args.timeout, args.profile)})
             report["summary"] = summary(rows)
             succeeded = all(row["status"] == "pass" for row in rows)
         selected = CASES if args.mode == "self-check" else (args.case,)

@@ -75,3 +75,48 @@ class RollingHandoffTests(unittest.TestCase):
         self.assertIn(b"Fixed lock order.", self.handoff.read_bytes())
         self.assertEqual(memory.read_bytes(), lesson)
         self.assertFalse((self.project / "code-review.md").exists())
+
+
+class FullCloseoutTests(unittest.TestCase):
+    def test_full_requires_current_approval_and_allows_pause(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name).resolve()
+        (root / "profile").write_text("full\n", encoding="utf-8")
+        project = root / "projects" / "example"
+        sync_handoff(project, "TASK-1", "src/app.py", None)
+        handoff = project / "handoff.md"
+        saved = handoff.read_bytes()
+        base = [sys.executable, "-B", script, f"--runtime-root={root}"]
+        finish = [*base, "finish", "example", "--mode", "lite", "--profile", "lite",
+                  "--records-only", "--summary", "Checks passed."]
+        blocked = subprocess.run(finish, capture_output=True, text=True)
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("Full closeout requires a review record", blocked.stderr)
+        self.assertEqual(handoff.read_bytes(), saved)
+
+        sync = subprocess.run([*base, "sync-handoff", "example", "--task", "TASK-1", "--result", "verified"],
+                              capture_output=True, text=True)
+        self.assertEqual(sync.returncode, 1)
+        self.assertEqual(handoff.read_bytes(), saved)
+        subprocess.run([*finish, "--require-handoff"], capture_output=True, text=True, check=True)
+        self.assertNotIn(b"State: done", handoff.read_bytes())
+
+        approved = ("# Code Review\n\n## Active findings\n\n## Review rounds\n"
+                    "### Review TASK-1 · Round 1 · 2026-12-03\n"
+                    f"- **Snapshot ID:** sha256:{'a' * 64}\n"
+                    "- **Test evidence:** 5 passing\n- **Verdict:** APPROVED\n")
+        review = project / "code-review.md"
+        for record in (
+            approved.replace("TASK-1", "OTHER"),
+            approved + "### Review TASK-1 · Round 2 · 2026-12-03\n- **Verdict:** CHANGES_REQUESTED\n",
+        ):
+            review.write_text(record, encoding="utf-8")
+            failed = subprocess.run(finish, capture_output=True, text=True)
+            self.assertEqual(failed.returncode, 1)
+            self.assertIn("latest review round", failed.stderr)
+        review.unlink()
+        subprocess.run([*finish, "--review", approved], capture_output=True, text=True, check=True)
+        self.assertIn(b"State: done", handoff.read_bytes())
+        self.assertEqual(review.read_text(encoding="utf-8"), approved)

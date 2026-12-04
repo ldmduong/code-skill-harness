@@ -51,6 +51,16 @@ class BenchmarkRunnerTests(unittest.TestCase):
             )
             report = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(report, json.loads(result.stdout))
+            full = subprocess.run(
+                [sys.executable, "-B", RUNNER, "compare", "stock-reservation", "--profile", "full",
+                 "--agent", sys.executable, adapter],
+                capture_output=True, text=True,
+            )
+            _, full_harness = json.loads(full.stdout)["runs"]
+            self.assertEqual(full.returncode, 1)
+            self.assertEqual(full_harness["grade_status"], "pass")
+            self.assertEqual(full_harness["status"], "closeout_blocked")
+            self.assertTrue(any("code-review.md" in error for error in full_harness["closeout_errors"]))
         direct, harness = report["runs"]
         self.assertEqual((direct["variant"], harness["variant"]), ("direct", "harness"))
         self.assertIsNone(direct["harness_sha256"])
