@@ -449,22 +449,24 @@ Ran one fresh Codex CLI 0.173.0 session per profile for each issue using GPT-6.2
 - `sympy__sympy-23117`, empty array construction, base `c5cef2499d6eed024b0db5c792d6ec7c53baa470`.
 - `sympy__sympy-24213`, addition of quantities with equivalent dimensions, base `e8c22f6eac7314be8d92590bfff92ced79ee03e2`.
 
-| Issue | Workflow | SWE-bench | Fix / regression checks | Source +/− | Tests +/− | Input tokens | Uncached input | Output tokens | Total tokens | Agent wall time |
-| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 23117 | Direct | Resolved | 1/1 · 3/3 | +6/−2 | +16/−0 | 543,760 | 58,768 | 2,895 | 546,655 | 123.23 s |
-| 23117 | Lite | Resolved | 1/1 · 3/3 | +6/−2 | +18/−0 | 856,786 | 42,962 | 3,712 | 860,498 | 151.31 s |
-| 23117 | Full | Resolved | 1/1 · 3/3 | +10/−4 | +23/−0 | 1,342,200 | 58,232 | 10,335 | 1,352,535 | 319.35 s |
-| 24213 | Direct | Resolved | 1/1 · 31/31 | +5/−1 | +5/−0 | 830,690 | 42,978 | 4,405 | 835,095 | 177.00 s |
-| 24213 | Lite | Resolved | 1/1 · 31/31 | +5/−1 | +17/−1 | 566,563 | 47,395 | 3,878 | 570,441 | 144.62 s |
-| 24213 | Full | Resolved | 1/1 · 31/31 | +5/−1 | +18/−2 | 1,775,154 | 96,562 | 9,935 | 1,785,089 | 338.81 s |
+Uncached input % is uncached input tokens divided by all input tokens, including cached input. Summary rates use the summed counts across issues.
+
+| Issue | Workflow | SWE-bench | Fix / regression checks | Source +/− | Tests +/− | Input tokens | Uncached input | Uncached input % | Output tokens | Total tokens | Agent wall time |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 23117 | Direct | Resolved | 1/1 · 3/3 | +6/−2 | +16/−0 | 543,760 | 58,768 | 10.81% | 2,895 | 546,655 | 123.23 s |
+| 23117 | Lite | Resolved | 1/1 · 3/3 | +6/−2 | +18/−0 | 856,786 | 42,962 | 5.01% | 3,712 | 860,498 | 151.31 s |
+| 23117 | Full | Resolved | 1/1 · 3/3 | +10/−4 | +23/−0 | 1,342,200 | 58,232 | 4.34% | 10,335 | 1,352,535 | 319.35 s |
+| 24213 | Direct | Resolved | 1/1 · 31/31 | +5/−1 | +5/−0 | 830,690 | 42,978 | 5.17% | 4,405 | 835,095 | 177.00 s |
+| 24213 | Lite | Resolved | 1/1 · 31/31 | +5/−1 | +17/−1 | 566,563 | 47,395 | 8.37% | 3,878 | 570,441 | 144.62 s |
+| 24213 | Full | Resolved | 1/1 · 31/31 | +5/−1 | +18/−2 | 1,775,154 | 96,562 | 5.44% | 9,935 | 1,785,089 | 338.81 s |
 
 Lite stayed lightweight on both issues. Full completed both closeouts with `APPROVED` self-reviews and `done` handoffs. An independent check matched each review manifest hash to the recorded snapshot ID, matched its path list to the graded patch, and matched all final file hashes. Full also changed the LaTeX and pretty printers and their tests in the empty-array case, bringing the patch to six files compared with two for Direct and Lite. The official pass counts were equal across all arms.
 
-| Workflow | Issues resolved | Total tokens | Uncached input | Sum of agent wall times |
-| --- | ---: | ---: | ---: | ---: |
-| Direct | 2/2 | 1,381,750 | 101,746 | 300.23 s |
-| Lite | 2/2 | 1,430,939 | 90,357 | 295.93 s |
-| Full | 2/2 | 3,137,624 | 154,794 | 658.16 s |
+| Workflow | Issues resolved | Total tokens | Uncached input | Uncached input % | Sum of agent wall times |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 1,381,750 | 101,746 | 7.40% | 300.23 s |
+| Lite | 2/2 | 1,430,939 | 90,357 | 6.35% | 295.93 s |
+| Full | 2/2 | 3,137,624 | 154,794 | 4.97% | 658.16 s |
 
 Lite used 3.6% more total tokens and 11.2% less uncached input than Direct, with similar summed wall time. Full used 2.19× Lite's total tokens and 2.22× its summed wall time. Agent timings include concurrent execution effects and exclude grading. This comparison covers two issues from one repository with one run per issue and profile. Patches, usage, and official reports are in `swebench-two-20261204/` beside the harness checkout.
 
@@ -472,21 +474,46 @@ Lite used 3.6% more total tokens and 11.2% less uncached input than Direct, with
 
 Ran Direct, Lite, and Full once each on `sympy__sympy-23117` and `sympy__sympy-24213` using Codex CLI 0.173.0 and `gpt-6-luna` at high reasoning effort. Each issue used identical prompts and base commits across profiles. Lite and Full used the Skill-harness working tree based on `457e873`, including the pending frontend theme consolidation. The three profiles ran concurrently within each issue. SWE-bench 5.0.2 graded all patches in Linux Docker.
 
-| Issue | Workflow | Official verdict | Uncached input | Total tokens | Agent wall time |
-| --- | --- | --- | ---: | ---: | ---: |
-| 23117 | Direct | Resolved | 12,626 | 161,817 | 70.82 s |
-| 23117 | Lite | Resolved | 41,965 | 308,396 | 107.32 s |
-| 23117 | Full | Resolved | 75,992 | 1,374,889 | 327.52 s |
-| 24213 | Direct | Resolved | 33,003 | 360,617 | 212.35 s |
-| 24213 | Lite | Resolved | 78,487 | 561,819 | 156.50 s |
-| 24213 | Full | Resolved | 111,268 | 2,386,466 | 429.68 s |
+Uncached input % is uncached input tokens divided by all input tokens, including cached input. Summary rates use the summed counts across issues.
 
-| Workflow | Issues resolved | Uncached input | Total tokens | Sum of agent wall times |
-| --- | ---: | ---: | ---: | ---: |
-| Direct | 2/2 | 45,629 | 522,434 | 283.17 s |
-| Lite | 2/2 | 120,452 | 870,215 | 263.82 s |
-| Full | 2/2 | 187,260 | 3,761,355 | 757.20 s |
+| Issue | Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 23117 | Direct | Resolved | 12,626 | 7.88% | 161,817 | 70.82 s |
+| 23117 | Lite | Resolved | 41,965 | 13.74% | 308,396 | 107.32 s |
+| 23117 | Full | Resolved | 75,992 | 5.56% | 1,374,889 | 327.52 s |
+| 24213 | Direct | Resolved | 33,003 | 9.26% | 360,617 | 212.35 s |
+| 24213 | Lite | Resolved | 78,487 | 14.10% | 561,819 | 156.50 s |
+| 24213 | Full | Resolved | 111,268 | 4.69% | 2,386,466 | 429.68 s |
+
+| Workflow | Issues resolved | Uncached input | Uncached input % | Total tokens | Sum of agent wall times |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 45,629 | 8.83% | 522,434 | 283.17 s |
+| Lite | 2/2 | 120,452 | 13.97% | 870,215 | 263.82 s |
+| Full | 2/2 | 187,260 | 5.01% | 3,761,355 | 757.20 s |
 
 Lite stayed lightweight on both issues. Both Full candidates received independent `APPROVED` verdicts and completed closeout. Lite used 66.6% more total tokens and 6.8% less summed agent time than Direct. Full used 7.20× Direct's tokens and 2.67× its summed agent time. All three profiles resolved both issues.
 
 Token totals come from CLI turn logs and include cached input. Agent wall times include concurrency effects and exclude official grading. This comparison covers two issues from one repository and one run per profile and issue. Raw usage, patches, and official reports are in `swebench-luna-high-20261204/` beside the harness checkout, including `trials.json` and `official/comparison.json`.
+
+## SWE-bench Lite rerun with gate-first intake · GPT-6 Luna High
+
+Reran the same SymPy cases and prompts with `gpt-6-luna` High on Codex CLI 0.173.0. Lite and Full used the working tree based on `b78aeb9` with gate-first intake, explicit tracking fields, and the memory-scope fallback. The profiles ran concurrently within each case. SWE-bench 5.0.2 graded the six patches in Linux Docker.
+
+| Issue | Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 23117 | Direct | Resolved | 20,148 | 9.30% | 218,112 | 54.96 s | 6 |
+| 23117 | Lite | Resolved | 50,575 | 21.93% | 233,003 | 85.56 s | 9 |
+| 23117 | Full | Resolved | 42,264 | 4.91% | 870,772 | 286.24 s | 21 |
+| 24213 | Direct | Resolved | 20,431 | 5.52% | 373,159 | 106.34 s | 8 |
+| 24213 | Lite | Resolved | 37,172 | 12.46% | 301,516 | 121.39 s | 8 |
+| 24213 | Full | Resolved | 103,967 | 5.14% | 2,037,900 | 467.21 s | 33 |
+
+| Workflow | Issues resolved | Uncached input | Uncached input % | Total tokens | Sum of agent wall times | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 40,579 | 6.91% | 591,271 | 161.30 s | 14 |
+| Lite | 2/2 | 87,747 | 16.59% | 534,519 | 206.95 s | 17 |
+| Full | 2/2 | 146,231 | 5.07% | 2,908,672 | 753.45 s | 54 |
+
+Both Lite runs stayed lightweight and skipped reading the full implementation skill and running the context pack. Each attempted the gate with an unsupported `--kind bug`, retried successfully with `--kind logic`, and reused the intake decision at closeout. Lite used 17 shell calls across both cases, down from 28 in the previous Luna run. Its total tokens fell 38.6% and uncached input fell 27.1%. Against Direct in this run, Lite used 9.6% fewer total tokens, 2.16× the uncached input, and 28.3% more summed agent time. Both Full candidates received independent `APPROVED` verdicts and completed closeout.
+
+Uncached input % uses all input tokens as the denominator. Total tokens include cached input. Agent wall times exclude official grading and include concurrency effects. Each profile ran once per case. Neither case exercised retrieval of a saved memory note. The run artifacts are in `swebench-luna-high-lite-intake-20261204/` beside the harness checkout, including `trials.json` and `official/comparison.json`.

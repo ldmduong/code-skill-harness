@@ -53,7 +53,7 @@ def active_task(task: str, rows: list[str]) -> tuple[str, str]:
 
 
 def memory_matches(memory: dict[str, list[str]], terms: set[str]) -> list[str]:
-    matches = []
+    headings = []
     for heading in memory:
         entry = MEMORY_HEADING.fullmatch(heading)
         if (
@@ -61,9 +61,21 @@ def memory_matches(memory: dict[str, list[str]], terms: set[str]) -> list[str]:
             or any(not (char.isprintable() or char == "\t") for char in heading)
         ):
             continue
-        overlap = len(terms & keywords(entry[2]))
-        if overlap:
-            matches.append((overlap, heading))
+        headings.append((len(terms & keywords(entry[2])), heading))
+    matches = [(overlap, heading) for overlap, heading in headings if overlap]
+    if not matches:
+        scope_terms = {term for term in terms - COMMON_WORDS - {"src", "lib", "test", "tests"} if len(term) >= 3}
+        if not scope_terms:
+            return []
+        for _, heading in headings:
+            scope = set()
+            for line in memory[heading]:
+                label, _, value = line.strip().lstrip("-* ").replace("**", "").partition(":")
+                if label.casefold() == "applies when" and not contains_secret(value):
+                    scope.update(keywords(value))
+            overlap = len(scope_terms & scope)
+            if overlap:
+                matches.append((overlap, heading))
     return [heading for _, heading in sorted(matches, key=lambda item: -item[0])]
 
 

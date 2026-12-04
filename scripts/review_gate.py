@@ -41,8 +41,6 @@ def project_context(
     reasons = []
     if resume or matching_handoff(project, task):
         reasons.append("resume")
-    if len(paths) >= TRACKING_FILES:
-        reasons.append("multiple_files")
     return reasons, context
 
 
@@ -126,12 +124,12 @@ def main() -> int:
         parser.error(str(error))
     result = decision_for(paths, profile, args.kind, self_check=args.self_check,
                           require_review=args.require_review, submitted_rounds=args.submitted_rounds)
-    if args.project:
-        if result["decision"] != "lightweight":
-            tracking.append("formal_review")
-        result.update(profile=profile, track_records=bool(tracking), record_reasons=tracking)
-        if memory:
-            result["memory_context"] = memory
+    if len(paths) >= TRACKING_FILES:
+        tracking.append("multiple_files")
+    if result["decision"] != "lightweight":
+        tracking.append("formal_review")
+    result.update(profile=profile, track_records=bool(tracking), record_reasons=tracking,
+                  memory_checked=bool(args.project), memory_context=memory)
     print(json.dumps(result))
     return 1 if result["decision"] == "blocked" else 0
 

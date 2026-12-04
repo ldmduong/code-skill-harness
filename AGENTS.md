@@ -9,11 +9,11 @@
 
 ## Skill routing
 
-Honor explicit skill requests. Otherwise route by outcome and open `.agents/skills/<name>/SKILL.md`. Implementation starts with `implement-task`. Load specialists and reference sections when their step needs them.
+Honor explicit skill requests. Otherwise route by outcome. Load specialists and references when needed.
 
 | Outcome | Skill |
 | --- | --- |
-| Implement, fix, refactor, resume, or address findings | `implement-task` |
+| Implement, fix, refactor, resume, or address findings | Start with the implementation intake below |
 | Trace or explain code | `read-code` |
 | Review code or a diff | `review-code` |
 | Requested or required security audit | `security-review` |
@@ -25,6 +25,12 @@ Honor explicit skill requests. Otherwise route by outcome and open `.agents/skil
 | MCP server | `mcp-builder` |
 | Draft docs / teach with hints | `doc-coauthoring` / `guided-learning` |
 | Benchmark harness workflows | `eval-harness` |
+
+### Implementation intake
+
+1. Confirm acceptance and likely paths. From the harness root, run `python scripts/review_gate.py <paths> --kind <category>` before editing. Use target-relative paths and the known `--project <slug>` to check memory. Add `--resume` with that slug for continuations. Use `--self-check` for low-risk logic or API work with clear tests. Pass `--require-review` when coverage of affected core behavior or critical failures is uncertain.
+2. If the result is `lightweight` with `track_records: false` and empty `memory_context`, proceed directly in one session. Use the repo map if helpful. For bugs, state a hypothesis within three initial reads or searches and run a focused reproduction before editing. Skip `implement-task` unless explicitly requested. Skip record reads, context packing, record updates, and `finish`.
+3. Batch final tests and diff inspection. Reuse the intake decision if paths, classification, and review requirements stay the same and required checks pass. Otherwise, rerun the gate with verification where practical. Open [implement-task](.agents/skills/implement-task/SKILL.md) for other gate outcomes, matching memory, tracking, or unclear classification.
 
 ## Workflow and records
 

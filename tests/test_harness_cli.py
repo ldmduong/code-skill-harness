@@ -3,13 +3,14 @@ import json
 import subprocess
 import sys
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from context_pack import context_pack
 from harness_cli import render_handoff, sync_handoff
+from review_gate import project_context
 
 
 class ReviewPreflightTests(unittest.TestCase):
@@ -93,6 +94,45 @@ class ReviewPreflightTests(unittest.TestCase):
 
 
 class ReviewGateTests(unittest.TestCase):
+    def test_first_memory_lookup_falls_back_to_entry_scope(self):
+        with TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "memory.md").write_text(
+                "# Project Memory\n\n"
+                "## Pitfall | Warehouse delivery queue redelivers messages\n"
+                "- Takeaway: Repeated deliveries must be a no-op.\n"
+                "- **Applies when:** Editing inventory.py.\n\n"
+                "## Pitfall | Obsolete guidance [superseded]\n"
+                "- Applies when: Editing inventory.py.\n"
+                "- Takeaway: Obsolete advice.\n\n"
+                "## Discovery | Pricing policy\n"
+                "- Takeaway: Inventory depends on upstream pricing.\n"
+                "- Applies when: Editing pricing.py.\n",
+                encoding="utf-8",
+            )
+            tracking, gate_memory = project_context(project, {PurePosixPath("src/inventory.py")}, [], False, "")
+            pack = context_pack(project, None, ["inventory.py"], profile="lite")
+        self.assertEqual(tracking, [])
+        for output in (gate_memory, pack):
+            self.assertIn("Repeated deliveries must be a no-op.", output)
+            self.assertNotIn("Obsolete advice", output)
+            self.assertNotIn("Pricing policy", output)
+
+    def test_gate_reports_tracking_and_memory_status_without_project(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "review_gate.py"
+        for count, tracking in ((2, False), (4, True)):
+            with self.subTest(count=count):
+                paths = [f"docs/page{index}.md" for index in range(count)]
+                result = subprocess.run(
+                    [sys.executable, "-B", script, "--profile", "lite", "--kind", "docs", *paths],
+                    capture_output=True, text=True, check=True,
+                )
+                gate = json.loads(result.stdout)
+                self.assertEqual(gate["decision"], "lightweight")
+                self.assertIs(gate["track_records"], tracking)
+                self.assertFalse(gate["memory_checked"])
+                self.assertEqual(gate["memory_context"], "")
+
     def test_verified_changes_without_trusted_classification_require_review(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
         paths = [f"src/file {index}.py" for index in range(6)]
