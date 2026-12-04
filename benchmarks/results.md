@@ -542,3 +542,26 @@ Both Lite runs accepted `--kind bug` on the first attempt and closed in the fina
 Lite used 15.7% less uncached input than the previous Lite run, while shell calls rose from 17 to 19. Against Direct in this run, Lite used 15.5% less uncached input and 2.4% more total tokens. Direct on `23117` had an extended gap between logged events, so the summed wall times give limited evidence about relative speed.
 
 Uncached input % uses all input tokens as the denominator. Total tokens include cached input. Agent wall times exclude grading and include concurrency effects. Each profile ran once per issue. Run artifacts include `trials.json` and `official/comparison.json` in `swebench-luna-high-lite-closeout-20261204/` beside the harness checkout.
+
+## SWE-bench Lite rerun with the dynamic repo map and revised Lite handoff · GPT-6 Luna High
+
+Reran the same SymPy issues, prompts, and base commits with `gpt-6-luna` High on Codex CLI 0.173.0. Lite and Full used the working tree based on `94c2535`, with the dynamic repo map, relaxed same-module gate rechecks, and the 1,400-character Lite handoff limit. Profiles ran concurrently within each issue. SWE-bench 5.0.2 graded all six patches in Linux Docker.
+
+| Issue | Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 23117 | Direct | Unresolved | 37,167 | 12.56% | 298,456 | 79.71 s | 8 |
+| 23117 | Lite | Resolved | 30,785 | 12.78% | 243,751 | 89.05 s | 7 |
+| 23117 | Full | Resolved | 45,097 | 3.31% | 1,369,234 | 300.02 s | 27 |
+| 24213 | Direct | Resolved | 28,528 | 12.05% | 239,052 | 85.64 s | 8 |
+| 24213 | Lite | Resolved | 53,514 | 14.37% | 376,582 | 145.71 s | 10 |
+| 24213 | Full | Resolved | 72,139 | 6.36% | 1,144,125 | 320.92 s | 25 |
+
+| Workflow | Issues resolved | Uncached input | Uncached input % | Total tokens | Sum of agent wall times | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1/2 | 65,695 | 12.33% | 537,508 | 165.35 s | 16 |
+| Lite | 2/2 | 84,299 | 13.74% | 620,333 | 234.76 s | 17 |
+| Full | 2/2 | 117,236 | 4.70% | 2,513,359 | 620.94 s | 52 |
+
+Direct fixed the target test for `23117` but broke the existing `test_array_negative_indices` regression check. Both Lite runs stayed lightweight and returned one gate decision each. Full had independent `APPROVED` verdicts and completed closeout on both issues. Compared with Direct, Lite used 15.4% more total tokens and 28.3% more uncached input, with one additional shell call across the two issues.
+
+None of the Lite or Full runs invoked `repo_map.py`, and neither Lite run needed a handoff. The comparison therefore measures the current workflows on these two issues. It does not isolate the wider map budget or the handoff limit. Uncached input % uses all input tokens as the denominator. Wall time excludes official grading. Raw usage, patches, and official reports are in `swebench-luna-high-dynamic-map-20261204/` beside the harness checkout.

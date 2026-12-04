@@ -42,7 +42,7 @@ def test_arguments(command: str) -> list[str]:
     return arguments
 
 
-def render_handoff(task: str, state: str, note: str, files: str, next_action: str) -> bytes:
+def render_handoff(task: str, state: str, note: str, files: str, next_action: str, *, full: bool = False) -> bytes:
     fields = (task, note, files, next_action)
     if any(not meaningful(value) or not value.isprintable() or contains_secret(value) or "<!--" in value for value in fields):
         raise ValueError("Handoff fields must be printable single lines without secrets or Markdown comments")
@@ -50,11 +50,11 @@ def render_handoff(task: str, state: str, note: str, files: str, next_action: st
         f"{ROLLING_HANDOFF}\n- Current task: {task.strip()}\n- State: {state}\n\n"
         f"## Work completed\n- {note.strip()}\n\n## Files\n- {files.strip()}\n\n"
         f"## Next action\n- {next_action.strip()}\n"
-    ).encode("utf-8")
-    size_error = handoff_size_error(len(record))
+    )
+    size_error = handoff_size_error(record, full=full)
     if size_error:
         raise ValueError(size_error)
-    return record
+    return record.encode("utf-8")
 
 
 def sync_handoff(project: Path, task: str, path_changed: str | None, result: str | None, *, full: bool = False) -> None:
@@ -94,7 +94,7 @@ def sync_handoff(project: Path, task: str, path_changed: str | None, result: str
             next_action = "Review the verified candidate before approval."
     elif result == "tests_failed" and next_action == default_next:
         next_action = failure_next
-    payload = render_handoff(task, state, note, files, next_action)
+    payload = render_handoff(task, state, note, files, next_action, full=full)
     if full and state == "done":
         _, errors = verify_project(project, full=True, updates={"handoff.md": payload})
         if errors:
@@ -195,7 +195,9 @@ def finish(args: argparse.Namespace, project: Path) -> int:
         state = field(metadata, "State")
         if (args.records_only or args.mode == "full") and not args.require_handoff:
             state, next_action = "done", "Complete."
-        updates["handoff.md"] = render_handoff(field(metadata, "Current task"), state, args.summary, files, next_action)
+        updates["handoff.md"] = render_handoff(
+            field(metadata, "Current task"), state, args.summary, files, next_action, full=args.mode == "full",
+        )
 
     full = args.mode == "full"
     count, errors = verify_project(project, full, args.require_handoff, updates=updates)
@@ -229,6 +231,7 @@ def main() -> int:
     end = commands.add_parser("finish", help="Run the recorded test command and verify records")
     roll = commands.add_parser("handoff", help="Overwrite the rolling handoff")
     roll.add_argument("project")
+    roll.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     roll.add_argument("--task", required=True)
     roll.add_argument("--note", required=True)
     roll.add_argument("--files", required=True)
@@ -288,13 +291,14 @@ def main() -> int:
             print(json.dumps(decision_for(change_paths(paths), workflow_profile(root=root), self_check=args.verified)))
             return 0
         if args.action == "sync-handoff":
-            full = args.result in ("verified", "completed") and workflow_profile(root=root) == "full"
+            full = workflow_profile(root=root) == "full"
             sync_handoff(project, args.task, args.file, args.result, full=full)
             return 0
         if args.action == "handoff":
             path = project / "handoff.md"
-            payload = render_handoff(args.task, args.state, args.note, args.files, args.next_action)
-            if args.state == "done" and workflow_profile(root=root) == "full":
+            full = "full" in (args.profile, workflow_profile(root=root))
+            payload = render_handoff(args.task, args.state, args.note, args.files, args.next_action, full=full)
+            if args.state == "done" and full:
                 _, errors = verify_project(project, full=True, updates={"handoff.md": payload})
                 if errors:
                     raise ValueError("\n".join(errors))

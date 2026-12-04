@@ -42,11 +42,14 @@ Lite is the default and handles ordinary work in one pass. Small tasks can use a
 
 Ask for **Full** when you need formal review for a task, or install with `--profile full` to make it the project default.
 
-The Lite installer embeds a Python repo map of up to 1,400 characters in the project root's `AGENTS.md`. Rerun the installer to refresh the managed map. On a standalone checkout, `scripts/repo_map.py` prints the map for the selected workspace.
+Generate a Python repo map at intake when you need help locating code. Run these commands from the installed harness root or a standalone harness checkout.
+
+- **Lite:** `python scripts/repo_map.py <workspace> --profile lite`. Print up to 5,000 characters and refresh the Git-ignored `.agents/cache/repo_map.txt` in the target workspace.
+- **Full:** `python scripts/repo_map.py <workspace> --profile full --keyword "inventory reservation" --path src/inventory.py`. Rank Python files by task terms, paths, and AST symbols. Show signatures for matches and directory names for the remaining files. The budget adapts from 2,000 to 4,000 estimated tokens. Use `--max-tokens` to set a budget in that range.
 
 ## Project records
 
-The agent keeps reusable lessons in memory.md and progress in a rolling handoff under 400 UTF-8 bytes. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
+The agent keeps reusable lessons in memory.md and points to unfinished work in a rolling handoff. The handoff allows up to 1,400 characters in Lite and 399 UTF-8 bytes in Full. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
 
 When installed at the root of a Git checkout, the installer registers the trusted source in that checkout's local Git configuration. `coding-agent-py` discovers the installation automatically when you use `agent run`. The runtime checks the actual candidate before completion. Changes without a trusted classification wait for review. After inspecting the verified diff, run `agent approve <run-id> <candidate-sha>`. Registration is local to the checkout, so run the installer once on a new clone.
 
@@ -71,9 +74,13 @@ Use the official SWE-bench evaluator to compare Direct and Harness predictions o
 
 ## License and credits
 
-Original contributions to Code Skill Harness are licensed under the [Apache License, Version 2.0](LICENSE). Third-party materials retain their upstream terms.
+Original Code Skill Harness contributions are licensed under [Apache-2.0](LICENSE), including the current `doc-coauthoring` skill. Bundled third-party material retains the terms and notices listed below.
 
-- **Anthropic Agent Skills.** The `frontend-design`, `mcp-builder`, `web-artifacts-builder`, and `webapp-testing` folders retain their upstream Apache 2.0 license files. The theme presets bundled with `frontend-design` retain their [upstream license and copyright notice](.agents/skills/frontend-design/references/theme-presets-LICENSE.txt). The adapted `doc-coauthoring` skill has an unconfirmed upstream license and is outside the scope of this repository's license declaration. [Source repository](https://github.com/anthropics/skills) · [Upstream `doc-coauthoring` license discussion](https://github.com/anthropics/skills/issues/2274)
-- **Claude-Mem.** Its approach of searching before loading detailed observations inspired the per-project memory workflow. [Claude-Mem search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx)
-- **Ponytail.** The guidance in [`AGENTS.md`](AGENTS.md) on making the smallest complete change is adapted from Ponytail. [Upstream guidance](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md) · [MIT license notice](LICENSE.ponytail)
-- **awesome-skills/code-review-skill.** The PR analyzer is adapted from this review skill. [Source repository](https://github.com/awesome-skills/code-review-skill) · [MIT license notice](.agents/skills/review-code/LICENSE.upstream)
+| Material | Origin | License and notice |
+| --- | --- | --- |
+| `frontend-design`, `mcp-builder`, `web-artifacts-builder`, `webapp-testing` | [Anthropic Agent Skills](https://github.com/anthropics/skills) | Apache-2.0. See [frontend-design](.agents/skills/frontend-design/LICENSE.txt), [mcp-builder](.agents/skills/mcp-builder/LICENSE.txt), [web-artifacts-builder](.agents/skills/web-artifacts-builder/LICENSE.txt), and [webapp-testing](.agents/skills/webapp-testing/LICENSE.txt). |
+| Theme presets and showcase in `frontend-design/references/` | [Anthropic Theme Factory](https://github.com/anthropics/skills/tree/main/skills/theme-factory) | [Apache-2.0 and upstream copyright notice](.agents/skills/frontend-design/references/theme-presets-LICENSE.txt) |
+| Small-change guidance in `AGENTS.md` | [Ponytail](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md) | [MIT notice](LICENSE.ponytail) |
+| PR analyzer in `review-code` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | [MIT notice](.agents/skills/review-code/LICENSE.upstream) |
+
+The per-project memory workflow was inspired by [Claude-Mem's search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx).

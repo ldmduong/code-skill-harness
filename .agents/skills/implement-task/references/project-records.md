@@ -14,9 +14,9 @@ Run [`python scripts/harness_cli.py start <project>`](../../../../scripts/harnes
 
 ### Session handoff
 
-Save a rolling handoff after making the first meaningful changes and **before** starting tests or review. Save again when the next action changes or when pausing. Use one short sentence per field. The writer replaces the previous record atomically and checks that it is under 400 UTF-8 bytes.
+Save a rolling handoff after making the first meaningful changes and **before** starting tests or review. Save again when the next action changes or when pausing. Record the task ID and state, one sentence of progress, the exact file paths or references needed to resume, and the next action. Keep detailed context in its source, such as the plan, diff, review record, or a named memory entry.
 
-If it is too large, the CLI reports the current size and the minimum bytes to cut. Shorten **Work completed** first and remove details available in the plan, diff, or review record. Keep the full paths of files needed to resume and a concrete **Next action**. Retry with the revised text. The CLI keeps the previous handoff when size validation fails.
+The writer replaces the previous record atomically. Lite allows up to 1,400 characters, including headings and line breaks. Full allows up to 399 UTF-8 bytes. If Lite escalates to Full, write the new handoff with `--profile full`. When a handoff exceeds its limit, shorten **Work completed** first and keep the essential pointers and exact **Next action**. The CLI reports how much to cut and preserves the previous record.
 
 ```sh
 python scripts/harness_cli.py handoff my-app --task RESTART --note "Restart handler is fixed." --files "src/game.py, tests/test_game.py" --next "Run the restart tests and inspect the diff."

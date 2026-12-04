@@ -11,7 +11,7 @@ Handle one task under the [one-session rule](../../../AGENTS.md#workflow-and-rec
 
 ### Review gate
 
-- Follow [implementation intake](../../../AGENTS.md#implementation-intake). Reuse an existing gate result for the same paths and classification. If missing, run `python scripts/review_gate.py <paths> --kind <category>` from the harness root before editing. Use target-relative paths and repeat `--kind` for each category.
+- Follow [implementation intake](../../../AGENTS.md#implementation-intake) to decide when a gate result still applies. If missing, run `python scripts/review_gate.py <paths> --kind <category>` from the harness root before editing. Use target-relative paths and repeat `--kind` for each category.
 - Use the [gate options](references/review-gate.md) for project memory and resume. Use `--self-check` for low-risk logic or API work with planned checks at intake and passing checks at close. Pass `--require-review` and add focused regression checks if coverage of affected core behavior or critical failures is uncertain.
 - Follow the result. Use Lite for `lightweight` and Full for `review`. On `blocked`, stop and [record the decision needed](references/project-records.md#session-handoff). Honor pending review rounds.
 - Load the [context pack](references/project-records.md#start-with-a-context-pack) when tracked work needs saved context. Reuse inline code, diff, and memory. Keep memory read-only during ordinary work. Read only missing headings or ranges and refresh changed code ranges.
@@ -22,12 +22,12 @@ Use Lite by default for low-risk work within five ordinary files and one session
 
 ### Exploration budget
 
-- Start with the repo map in `AGENTS.md`. If it is missing and Python discovery is needed, run `python scripts/repo_map.py <workspace>` once.
+- Reuse the Lite map from intake. If none was generated and the likely Python files are unclear, run `python scripts/repo_map.py <workspace> --profile lite` once from the harness root. Read stdout or the generated cache in `.agents/cache/repo_map.txt`.
 - Limit initial reads and searches to three calls. State a concrete hypothesis, then run a focused reproduction before fixing a bug or check the acceptance criterion for other work. Record any blocker and missing evidence before further exploration.
 
 ### Implementation and closeout
 
-- Batch any remaining required checks and final diff inspection in one shell call. Reuse checks already run against the final changes. Reuse the intake decision when paths, classification, and review requirements are unchanged and checks pass. Rerun the gate otherwise, grouping it with verification where practical.
+- Batch remaining required checks and final diff inspection in one shell call. Reuse passing checks already run against the final changes. Apply the [intake recheck rule](../../../AGENTS.md#implementation-intake) to scope changes. Group any needed gate recheck with verification where practical.
 - With `track_records: false`, reuse inline `memory_context` through closeout. Once the criteria and checks pass, report completion in the final reply. Skip separate status or confirmation calls, record initialization, `start`, record edits, and `finish`.
 - With tracking, save a [rolling handoff](references/project-records.md#session-handoff) after the first meaningful edit and before tests or review. Run [tracked closeout](references/project-records.md#verify-project-records) after checks.
 

@@ -50,6 +50,8 @@ Use the plan or request for criteria and the review record for prior verdicts. S
 
 ### 3. Understand the change
 
+If Python discovery needs a broader map, run `python scripts/repo_map.py <workspace> --profile full --keyword "<task terms>" --path <likely-file>`. Repeat `--path` for known files. Use the ranked signatures to direct reads.
+
 Use the context pack's memory headings to find relevant entries. Check their repository, conditions, and evidence against the current checkout before acting. Use the current request, repository instructions, and source plan to resolve conflicts.
 
 Read and trace the relevant code. Use [read-code](../../read-code/SKILL.md) when needed. Handle unresolved architecture decisions in the Designer role before implementation. Confirm the goal and criteria from the request or plan. Keep the handoff to the completed work, affected files, and next action. Before editing, preserve a baseline for the task files using the [review contract](review-contract.md#file-snapshots) if a commit range may be unavailable or include unrelated work. Extend the baseline before editing newly identified files. Break a large task into smaller steps there and raise any proposed plan changes in the handoff.

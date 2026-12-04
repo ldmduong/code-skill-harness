@@ -46,7 +46,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertIn("handoff.md: missing Current task", failed.stderr)
 
-    def test_lite_installs_and_refreshes_the_inline_map(self):
+    def test_lite_generates_a_fresh_map_without_editing_instructions(self):
         instructions = self.project / "AGENTS.md"
         instructions.write_bytes(b"# User instructions\r\n")
         source = self.project / "app.py"
@@ -55,16 +55,34 @@ class InstallerTests(unittest.TestCase):
         self.run_command(*command, check=True)
         initial = instructions.read_bytes()
         self.assertTrue(initial.startswith(b"# User instructions\r\n"))
-        self.assertIn(b"app.py: before()", initial)
-        self.assertTrue((self.installed / "scripts" / "repo_map.py").is_file())
+        self.assertNotIn(b"Repo map (Python)", initial)
+        map_command = (sys.executable, self.installed / "scripts" / "repo_map.py", self.project)
+        self.assertIn("app.py: before()", self.run_command(*map_command, check=True).stdout)
 
         source.write_text("def after(): pass\n", encoding="utf-8")
+        refreshed = self.run_command(*map_command, check=True).stdout
+        self.assertIn("app.py: after()", refreshed)
+        self.assertNotIn("app.py: before()", refreshed)
+        cache = self.project / ".agents" / "cache" / "repo_map.txt"
+        self.assertEqual(cache.read_text(encoding="utf-8"), refreshed)
+        self.run_command("git", "check-ignore", "--", str(cache), check=True)
         self.run_command(*command, check=True)
-        refreshed = instructions.read_bytes()
-        self.assertIn(b"app.py: after()", refreshed)
-        self.assertNotIn(b"app.py: before()", refreshed)
-        self.assertEqual(refreshed.count(b"skill-harness:repo-map:begin"), 1)
-        self.assertTrue(refreshed.startswith(b"# User instructions\r\n"))
+        self.assertEqual(instructions.read_bytes(), initial)
+
+    def test_install_removes_only_the_legacy_map_block(self):
+        instructions = self.project / "AGENTS.md"
+        instructions.write_bytes(
+            b"# User instructions\r\n"
+            b"<!-- skill-harness:repo-map:begin -->\r\n"
+            b"```text\r\nRepo map (Python)\r\n- old.py\r\n```\r\n"
+            b"<!-- skill-harness:repo-map:end -->\r\n"
+            b"More user instructions.\r\n"
+        )
+        self.run_command(sys.executable, INSTALLER, self.project, check=True)
+        updated = instructions.read_bytes()
+        self.assertTrue(updated.startswith(b"# User instructions\r\nMore user instructions.\r\n"))
+        self.assertNotIn(b"skill-harness:repo-map:", updated)
+        self.assertNotIn(b"old.py", updated)
 
     def test_existing_hook_is_preserved_and_hook_can_be_added_later(self):
         self.hook.parent.mkdir(parents=True, exist_ok=True)

@@ -182,6 +182,32 @@ class RollingHandoffTests(unittest.TestCase):
         self.project = Path(directory.name) / "project"
         self.handoff = self.project / "handoff.md"
 
+    def test_lite_handoff_accepts_1400_characters_and_preserves_previous_on_failure(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        root = self.project.parent.resolve()
+        handoff = root / "projects" / "example" / "handoff.md"
+        base = [sys.executable, "-B", script, f"--runtime-root={root}"]
+        command = [*base, "handoff", "example", "--task", "Run 1", "--files", "src/app.py",
+                   "--next", "Run the focused checks."]
+        overhead = len(render_handoff("Run 1", "in_progress", "x", "src/app.py", "Run the focused checks.").decode()) - 1
+        note = "Đã xác minh. " + "ế" * (1400 - overhead - len("Đã xác minh. "))
+        subprocess.run([*command, "--note", note], capture_output=True, text=True, check=True)
+        saved = handoff.read_bytes()
+        self.assertEqual(len(saved.decode()), 1400)
+        self.assertGreater(len(saved), 1400)
+        paused = [*base, "finish", "example", "--records-only", "--require-handoff"]
+        subprocess.run(paused, capture_output=True, text=True, check=True)
+        for arguments, message in (
+            ([*command, "--note", note + "ế"], "maximum of 1400"),
+            ([*command, "--note", note, "--profile", "full"], "maximum of 399"),
+            ([*paused, "--mode", "full"], "maximum of 399"),
+        ):
+            with self.subTest(message=message):
+                result = subprocess.run(arguments, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(handoff.read_bytes(), saved)
+
     def test_sync_preserves_notes_and_refuses_to_overwrite_another_run(self):
         sync_handoff(self.project, "Run 1", None, "completed")
         self.assertFalse(self.project.exists())
@@ -197,8 +223,8 @@ class RollingHandoffTests(unittest.TestCase):
         self.assertIn(b"Run the concurrency test.", saved)
         with self.assertRaisesRegex(ValueError, "different task"):
             sync_handoff(self.project, "Run 2", "other.py", None)
-        with self.assertRaisesRegex(ValueError, "UTF-8 bytes"):
-            sync_handoff(self.project, "Run 1", "ạ" * 160 + ".py", None)
+        with self.assertRaisesRegex(ValueError, "maximum of 1400"):
+            sync_handoff(self.project, "Run 1", "ạ" * 1400 + ".py", None)
         self.assertEqual(self.handoff.read_bytes(), saved)
 
         memory = self.project / "memory.md"

@@ -64,15 +64,19 @@ def markdown_lines(text: str) -> list[str]:
 
 MEMORY_DIVIDER = "## Reusable notes"
 ROLLING_HANDOFF = "# Rolling Handoff"
-HANDOFF_LIMIT = 400
+LITE_HANDOFF_MAX_CHARS = 1_400
+FULL_HANDOFF_MAX_BYTES = 399
 
 
-def handoff_size_error(size: int) -> str:
-    maximum = HANDOFF_LIMIT - 1
+def handoff_size_error(text: str, *, full: bool = False) -> str:
+    size, maximum, unit = (
+        (len(text.encode("utf-8")), FULL_HANDOFF_MAX_BYTES, "UTF-8 bytes") if full
+        else (len(text.replace("\r\n", "\n")), LITE_HANDOFF_MAX_CHARS, "characters")
+    )
     if size <= maximum:
         return ""
     return (
-        f"handoff.md: {size} UTF-8 bytes with a maximum of {maximum}. Cut at least {size - maximum} bytes. "
+        f"handoff.md: {size} {unit} with a maximum of {maximum}. Cut at least {size - maximum} {unit}. "
         "Shorten Work completed first, remove redundant context, and keep essential file paths and the exact Next action."
     )
 
@@ -138,7 +142,7 @@ def contains_secret(line: str) -> bool:
     )
 
 
-def validate_records(texts: dict[str, str], *, require_handoff: bool = False) -> list[str]:
+def validate_records(texts: dict[str, str], *, require_handoff: bool = False, full: bool = False) -> list[str]:
     errors = []
     records = {}
     for name, text in texts.items():
@@ -161,7 +165,7 @@ def validate_records(texts: dict[str, str], *, require_handoff: bool = False) ->
         handoff_task = field(lines, "Current task")
         state = field(lines, "State").lower()
         if lines and lines[0] == ROLLING_HANDOFF:
-            size_error = handoff_size_error(len(texts["handoff.md"].encode("utf-8")))
+            size_error = handoff_size_error(texts["handoff.md"], full=full)
             if size_error:
                 errors.append(size_error)
             handoff_sections = sections(lines)
@@ -246,7 +250,7 @@ def verify_project(
             errors.append("handoff.md: missing Current task")
         if not require_handoff and (review_error := review_closeout_error(texts.get("code-review.md", ""), task)):
             errors.append(review_error)
-    return len(texts), errors + validate_records(texts, require_handoff=require_handoff)
+    return len(texts), errors + validate_records(texts, require_handoff=require_handoff, full=full)
 
 
 def git(directory: Path, *args: str) -> bytes:
@@ -414,11 +418,12 @@ def verify_git(base: str | None) -> tuple[int, list[str]]:
             projects.setdefault(path.parent, {})[path.name] = blob.decode("utf-8-sig")
         except UnicodeError:
             errors.append(f"{str(path)!r}: could not read a UTF-8 record")
+    full = bool(projects) and workflow_profile() == "full"
     for project, texts in projects.items():
         prefix = str(project)
         if not prefix.isascii() or not prefix.isprintable():
             prefix = ascii(prefix)
-        for error in validate_records(texts):
+        for error in validate_records(texts, full=full):
             errors.append(f"{prefix}/{error}")
     return count, errors
 

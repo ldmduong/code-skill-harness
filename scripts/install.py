@@ -11,7 +11,6 @@ import sys
 sys.dont_write_bytecode = True
 from init_project import PROFILES, workflow_profile
 from prune_memory import replace_record
-from repo_map import BEGIN as MAP_BEGIN, END as MAP_END, repo_map
 from verify_records import git, git_root
 
 
@@ -19,6 +18,8 @@ SOURCE = Path(__file__).resolve().parents[1]
 INSTALL_DIR = ".skill-harness"
 BEGIN = b"<!-- code-skill-harness:begin -->"
 END = b"<!-- code-skill-harness:end -->"
+MAP_BEGIN = b"<!-- skill-harness:repo-map:begin -->"
+MAP_END = b"<!-- skill-harness:repo-map:end -->"
 INSTRUCTIONS = {
     "AGENTS.md": (
         "For harness tasks, read `.skill-harness/AGENTS.md` from the project root. "
@@ -70,18 +71,14 @@ def instruction_block(path: Path, original: bytes, body: str) -> bytes:
     return (newline * 2 if original else b"") + block
 
 
-def sync_repo_map(instructions: bytes, mapping: str) -> bytes:
-    newline = b"\r\n" if b"\r\n" in instructions else b"\n"
-    block = b""
-    if mapping:
-        block = newline.join((MAP_BEGIN, b"```text", *mapping.encode().splitlines(), b"```", MAP_END, b""))
+def remove_legacy_repo_map(instructions: bytes) -> bytes:
     if MAP_BEGIN not in instructions and MAP_END not in instructions:
-        return instructions + (newline + block if block else b"")
+        return instructions
     pattern = rb"^" + re.escape(MAP_BEGIN) + rb"\r?\n.*?^" + re.escape(MAP_END) + rb"(?:\r?\n|$)"
     match = re.search(pattern, instructions, re.M | re.S)
     if match is None or instructions.count(MAP_BEGIN) != 1 or instructions.count(MAP_END) != 1:
         raise ValueError("existing repository map markers differ in AGENTS.md")
-    return instructions[:match.start()] + block + instructions[match.end():]
+    return instructions[:match.start()] + instructions[match.end():]
 
 
 def skill_adapter(skill: Path) -> bytes:
@@ -126,13 +123,12 @@ def install(project: Path, profile: str | None = None) -> None:
         elif path.read_bytes() != content:
             raise ValueError(f"installed file differs from the source: {relative}")
 
-    mapping = repo_map(project) if workflow_profile(profile, root=installed_root) == "lite" else ""
     for name, body in INSTRUCTIONS.items():
         path = destination(project, Path(name))
         original = path.read_bytes() if path.exists() else b""
         updated = original + instruction_block(path, original, body)
         if name == "AGENTS.md":
-            updated = sync_repo_map(updated, mapping)
+            updated = remove_legacy_repo_map(updated)
         if updated != original:
             if path.exists():
                 instruction_updates[path] = (original, updated)
