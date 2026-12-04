@@ -30,7 +30,7 @@ Honor explicit skill requests. Otherwise route by outcome. Load specialists and 
 
 1. Confirm acceptance and likely paths. From the harness root, run `python scripts/review_gate.py <paths> --kind <category>` before editing. Use target-relative paths and the known `--project <slug>` to check memory. Add `--resume` with that slug for continuations. Use `--self-check` for low-risk logic or API work with clear tests. Pass `--require-review` when coverage of affected core behavior or critical failures is uncertain.
 2. If the result is `lightweight` with `track_records: false` and empty `memory_context`, proceed directly in one session. Use the repo map if helpful. For bugs, state a hypothesis within three initial reads or searches and run a focused reproduction before editing. Skip `implement-task` unless explicitly requested. Skip record reads, context packing, record updates, and `finish`.
-3. Batch final tests and diff inspection. Reuse the intake decision if paths, classification, and review requirements stay the same and required checks pass. Otherwise, rerun the gate with verification where practical. Open [implement-task](.agents/skills/implement-task/SKILL.md) for other gate outcomes, matching memory, tracking, or unclear classification.
+3. Batch any remaining tests and final diff inspection in one shell call. If required checks pass and paths, classification, and review requirements stay the same, close untracked Lite in the final reply using that evidence. Skip separate status, confirmation, and closeout calls. Otherwise, rerun the gate with verification where practical. Open [implement-task](.agents/skills/implement-task/SKILL.md) for other gate outcomes, matching memory, tracking, or unclear classification.
 
 ## Workflow and records
 

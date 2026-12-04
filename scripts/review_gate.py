@@ -99,8 +99,8 @@ def main() -> int:
     parser.add_argument("--task", default="", help="Current task ID for matching an existing handoff")
     parser.add_argument(
         "--kind", choices=REQUIRED_KINDS + SELF_CHECK_KINDS + LIGHTWEIGHT_KINDS,
-        action="append", default=[],
-        help="Change category confirmed by inspection. Repeat when more than one applies.",
+        type=lambda kind: "logic" if kind == "bug" else kind, action="append", default=[],
+        help="Change category confirmed by inspection. Repeat when more than one applies. bug is an alias for logic.",
     )
     parser.add_argument("--self-check", action="store_true", help="The task has clear automated checks")
     parser.add_argument("--require-review", action="store_true", help="Require a formal review")

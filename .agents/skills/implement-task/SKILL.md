@@ -27,8 +27,8 @@ Use Lite by default for low-risk work within five ordinary files and one session
 
 ### Implementation and closeout
 
-- Batch the required checks and final diff inspection. Reuse the intake decision when paths, classification, and review requirements are unchanged and checks pass. Rerun the gate otherwise, grouping it with verification where practical. Complete only when the criteria and required checks pass.
-- With `track_records: false`, reuse inline `memory_context` through closeout. Skip record initialization, `start`, record edits, and `finish`. Report in chat.
+- Batch any remaining required checks and final diff inspection in one shell call. Reuse checks already run against the final changes. Reuse the intake decision when paths, classification, and review requirements are unchanged and checks pass. Rerun the gate otherwise, grouping it with verification where practical.
+- With `track_records: false`, reuse inline `memory_context` through closeout. Once the criteria and checks pass, report completion in the final reply. Skip separate status or confirmation calls, record initialization, `start`, record edits, and `finish`.
 - With tracking, save a [rolling handoff](references/project-records.md#session-handoff) after the first meaningful edit and before tests or review. Run [tracked closeout](references/project-records.md#verify-project-records) after checks.
 
 ## 3. Full workflow and pause

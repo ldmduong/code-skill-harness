@@ -94,6 +94,24 @@ class ReviewPreflightTests(unittest.TestCase):
 
 
 class ReviewGateTests(unittest.TestCase):
+    def test_bug_is_an_alias_for_logic(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "review_gate.py"
+        for flags, expected in (
+            ([], "review"),
+            (["--self-check"], "lightweight"),
+            (["--self-check", "--kind", "schema"], "review"),
+        ):
+            with self.subTest(flags=flags):
+                outcomes = []
+                for kind in ("bug", "logic"):
+                    result = subprocess.run(
+                        [sys.executable, "-B", script, "--profile", "lite", "--kind", kind, "src/app.py", *flags],
+                        capture_output=True, text=True, check=True,
+                    )
+                    outcomes.append(json.loads(result.stdout))
+                self.assertEqual(outcomes[0], outcomes[1])
+                self.assertEqual(outcomes[0]["decision"], expected)
+
     def test_first_memory_lookup_falls_back_to_entry_scope(self):
         with TemporaryDirectory() as directory:
             project = Path(directory)

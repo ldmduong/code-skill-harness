@@ -517,3 +517,28 @@ Reran the same SymPy cases and prompts with `gpt-6-luna` High on Codex CLI 0.173
 Both Lite runs stayed lightweight and skipped reading the full implementation skill and running the context pack. Each attempted the gate with an unsupported `--kind bug`, retried successfully with `--kind logic`, and reused the intake decision at closeout. Lite used 17 shell calls across both cases, down from 28 in the previous Luna run. Its total tokens fell 38.6% and uncached input fell 27.1%. Against Direct in this run, Lite used 9.6% fewer total tokens, 2.16× the uncached input, and 28.3% more summed agent time. Both Full candidates received independent `APPROVED` verdicts and completed closeout.
 
 Uncached input % uses all input tokens as the denominator. Total tokens include cached input. Agent wall times exclude official grading and include concurrency effects. Each profile ran once per case. Neither case exercised retrieval of a saved memory note. The run artifacts are in `swebench-luna-high-lite-intake-20261204/` beside the harness checkout, including `trials.json` and `official/comparison.json`.
+
+## SWE-bench Lite rerun with the bug alias and reply-only closeout · GPT-6 Luna High
+
+Reran SymPy `23117` and `24213` with the same prompts and base commits using `gpt-6-luna` High on Codex CLI 0.173.0. Lite and Full used the working tree based on `aaa8438` plus the `--kind bug` alias and the reply-only closeout rule for untracked Lite. The profiles ran concurrently within each issue. SWE-bench 5.0.2 graded all six patches in Linux Docker.
+
+| Issue | Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 23117 | Direct | Resolved | 37,219 | 13.32% | 281,137 | 383.47 s | 8 |
+| 23117 | Lite | Resolved | 34,070 | 11.15% | 308,470 | 95.57 s | 8 |
+| 23117 | Full | Resolved | 42,478 | 4.76% | 900,626 | 275.62 s | 17 |
+| 24213 | Direct | Resolved | 50,242 | 13.88% | 364,563 | 106.17 s | 9 |
+| 24213 | Lite | Resolved | 39,865 | 11.42% | 352,483 | 139.28 s | 11 |
+| 24213 | Full | Resolved | 47,418 | 5.27% | 908,449 | 304.75 s | 23 |
+
+| Workflow | Issues resolved | Uncached input | Uncached input % | Total tokens | Sum of agent wall times | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2/2 | 87,461 | 13.63% | 645,700 | 489.64 s | 17 |
+| Lite | 2/2 | 73,935 | 11.29% | 660,953 | 234.85 s | 19 |
+| Full | 2/2 | 89,896 | 5.01% | 1,809,075 | 580.37 s | 40 |
+
+Both Lite runs accepted `--kind bug` on the first attempt and closed in the final reply. Lite reran the gate on `24213` after changing the planned test path. On `23117`, the final patch also differed from the intake path set, and the trace shows no recheck. Both Full candidates received independent `APPROVED` verdicts and completed closeout.
+
+Lite used 15.7% less uncached input than the previous Lite run, while shell calls rose from 17 to 19. Against Direct in this run, Lite used 15.5% less uncached input and 2.4% more total tokens. Direct on `23117` had an extended gap between logged events, so the summed wall times give limited evidence about relative speed.
+
+Uncached input % uses all input tokens as the denominator. Total tokens include cached input. Agent wall times exclude grading and include concurrency effects. Each profile ran once per issue. Run artifacts include `trials.json` and `official/comparison.json` in `swebench-luna-high-lite-closeout-20261204/` beside the harness checkout.
