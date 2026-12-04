@@ -40,7 +40,7 @@ def read_record(path: Path) -> bytes | None:
         return None
 
 
-def replace_record(path: Path, previous: bytes | None, contents: bytes) -> None:
+def replace_record(path: Path, previous: bytes | None, contents: bytes, *, preserve_mode: bool = False) -> None:
     pending = NamedTemporaryFile(dir=path.parent, delete=False)
     staged = Path(pending.name)
     try:
@@ -48,6 +48,8 @@ def replace_record(path: Path, previous: bytes | None, contents: bytes) -> None:
             pending.write(contents)
         if read_record(path) != previous:
             raise ValueError(f"{path.name} changed during pruning; retry")
+        if preserve_mode and previous is not None:
+            staged.chmod(path.stat().st_mode)
         staged.replace(path)
     finally:
         staged.unlink(missing_ok=True)

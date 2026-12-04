@@ -10,6 +10,8 @@ import sys
 
 sys.dont_write_bytecode = True
 from init_project import PROFILES, workflow_profile
+from prune_memory import replace_record
+from repo_map import BEGIN as MAP_BEGIN, END as MAP_END, repo_map
 from verify_records import git, git_root
 
 
@@ -68,6 +70,20 @@ def instruction_block(path: Path, original: bytes, body: str) -> bytes:
     return (newline * 2 if original else b"") + block
 
 
+def sync_repo_map(instructions: bytes, mapping: str) -> bytes:
+    newline = b"\r\n" if b"\r\n" in instructions else b"\n"
+    block = b""
+    if mapping:
+        block = newline.join((MAP_BEGIN, b"```text", *mapping.encode().splitlines(), b"```", MAP_END, b""))
+    if MAP_BEGIN not in instructions and MAP_END not in instructions:
+        return instructions + (newline + block if block else b"")
+    pattern = rb"^" + re.escape(MAP_BEGIN) + rb"\r?\n.*?^" + re.escape(MAP_END) + rb"(?:\r?\n|$)"
+    match = re.search(pattern, instructions, re.M | re.S)
+    if match is None or instructions.count(MAP_BEGIN) != 1 or instructions.count(MAP_END) != 1:
+        raise ValueError("existing repository map markers differ in AGENTS.md")
+    return instructions[:match.start()] + block + instructions[match.end():]
+
+
 def skill_adapter(skill: Path) -> bytes:
     text = skill.read_text(encoding="utf-8-sig")
     frontmatter = re.match(r"\A---\n(.*?)\n---(?:\n|\Z)", text, re.S)
@@ -95,7 +111,7 @@ def install(project: Path, profile: str | None = None) -> None:
         payload = list(runtime_paths(SOURCE))
 
     additions = {}
-    appends = {}
+    instruction_updates = {}
     marker = destination(project, Path(INSTALL_DIR) / "profile")
     if profile is not None and not marker.exists():
         additions[marker] = f"{profile}\n".encode("utf-8")
@@ -110,15 +126,18 @@ def install(project: Path, profile: str | None = None) -> None:
         elif path.read_bytes() != content:
             raise ValueError(f"installed file differs from the source: {relative}")
 
+    mapping = repo_map(project) if workflow_profile(profile, root=installed_root) == "lite" else ""
     for name, body in INSTRUCTIONS.items():
         path = destination(project, Path(name))
         original = path.read_bytes() if path.exists() else b""
-        block = instruction_block(path, original, body)
-        if block:
+        updated = original + instruction_block(path, original, body)
+        if name == "AGENTS.md":
+            updated = sync_repo_map(updated, mapping)
+        if updated != original:
             if path.exists():
-                appends[path] = (original, block)
+                instruction_updates[path] = (original, updated)
             else:
-                additions[path] = block
+                additions[path] = updated
 
     kept = []
     for skill in sorted((SOURCE / ".agents/skills").glob("*/SKILL.md")):
@@ -140,16 +159,13 @@ def install(project: Path, profile: str | None = None) -> None:
         except OSError:
             path.unlink(missing_ok=True)
             raise
-    for path, (original, block) in appends.items():
-        with path.open("r+b") as file:
-            if file.read() != original:
-                raise ValueError(f"instructions changed during installation: {path}")
-            file.write(block)
+    for path, (original, updated) in instruction_updates.items():
+        replace_record(path, original, updated, preserve_mode=True)
 
     for path in kept:
         print(f"Kept existing skill at {path}")
     print(f"Installed Code Skill Harness in {project}")
-    print(f"Created {len(additions)} files and appended {len(appends)} instruction blocks.")
+    print(f"Created {len(additions)} files and updated {len(instruction_updates)} instruction files.")
 
 
 def register_runtime(project: Path) -> None:

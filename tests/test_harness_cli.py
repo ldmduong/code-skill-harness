@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 import subprocess
 import sys
@@ -9,6 +10,86 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from context_pack import context_pack
 from harness_cli import render_handoff, sync_handoff
+
+
+class ReviewPreflightTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        self.command = [sys.executable, "-B", script, "review-preflight", "--workspace", self.root]
+
+    def test_snapshot_runs_checks_and_rejects_a_changed_candidate(self):
+        candidate = self.root / "candidate.py"
+        candidate.write_bytes(b"VALUE = 1\n")
+        manifest = self.root / "manifest.json"
+        raw = json.dumps({"workspace": str(self.root), "files": [{
+            "path": "candidate.py", "before": {"kind": "absent"},
+            "after": {"kind": "file", "sha256": sha256(candidate.read_bytes()).hexdigest()},
+        }]}).encode()
+        manifest.write_bytes(raw)
+        command = [*self.command, "--snapshot-manifest", manifest, "--snapshot-id", f"sha256:{sha256(raw).hexdigest()}"]
+        result = subprocess.run([*command, "--check", "pytest", 'python -c "print(5)"',
+                                 "--check", "coverage", 'python -c "raise SystemExit(2)"'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["file_count"], 1)
+        self.assertEqual([(check["kind"], check["exit_code"]) for check in report["checks"]],
+                         [("pytest", 0), ("coverage", 2)])
+        self.assertEqual(report["checks"][0]["command"], 'python -c "print(5)"')
+
+        mutated = subprocess.run([*command, "--check", "lint",
+                                  """python -c "from pathlib import Path; Path('candidate.py').write_text('changed')" """],
+                                 capture_output=True, text=True)
+        self.assertEqual(mutated.returncode, 1)
+        self.assertIn("Snapshot state changed", mutated.stderr)
+
+    def test_clean_commit_range_counts_changed_paths(self):
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(self.root), *args], text=True).strip()
+
+        git("init", "--template=")
+        git("config", "user.name", "Test")
+        git("config", "user.email", "test@example.org")
+        git("commit", "--allow-empty", "-m", "base")
+        base = git("rev-parse", "HEAD")
+        (self.root / "source.py").write_text("pass\n", encoding="utf-8")
+        git("add", "source.py")
+        git("commit", "-m", "candidate")
+        commit_range = f"{base}..{git('rev-parse', 'HEAD')}"
+        result = subprocess.run([*self.command, "--commit-range", commit_range],
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout), {"candidate": commit_range, "file_count": 1, "checks": []})
+        git("update-index", "--assume-unchanged", "source.py")
+        source = self.root / "source.py"
+        source.write_text("changed = True\n", encoding="utf-8")
+        blocked = subprocess.run([*self.command, "--commit-range", commit_range], capture_output=True, text=True)
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("assume-unchanged", blocked.stderr)
+
+        manifest = self.root / "manifest.json"
+        raw = json.dumps({"workspace": str(self.root), "files": [{
+            "path": "source.py",
+            "before": {"kind": "symlink", "revision": commit_range.split("..")[1], "target": "pass\n"},
+            "after": {"kind": "file", "sha256": sha256(source.read_bytes()).hexdigest()},
+        }]}).encode()
+        manifest.write_bytes(raw)
+        blocked = subprocess.run(
+            [*self.command, "--snapshot-manifest", manifest, "--snapshot-id", f"sha256:{sha256(raw).hexdigest()}"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("baseline file kind changed", blocked.stderr)
+        absent = raw.replace(b'"symlink"', b'"absent"')
+        manifest.write_bytes(absent)
+        blocked = subprocess.run(
+            [*self.command, "--snapshot-manifest", manifest, "--snapshot-id", f"sha256:{sha256(absent).hexdigest()}"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("baseline path exists in the supplied revision", blocked.stderr)
 
 
 class ReviewGateTests(unittest.TestCase):
@@ -106,6 +187,7 @@ class FullCloseoutTests(unittest.TestCase):
         approved = ("# Code Review\n\n## Active findings\n\n## Review rounds\n"
                     "### Review TASK-1 · Round 1 · 2026-12-03\n"
                     f"- **Snapshot ID:** sha256:{'a' * 64}\n"
+                    "- **Review mode:** independent\n"
                     "- **Test evidence:** 5 passing\n- **Verdict:** APPROVED\n")
         review = project / "code-review.md"
         for record in (
@@ -116,6 +198,10 @@ class FullCloseoutTests(unittest.TestCase):
             failed = subprocess.run(finish, capture_output=True, text=True)
             self.assertEqual(failed.returncode, 1)
             self.assertIn("latest review round", failed.stderr)
+        review.write_text(approved.replace("independent", "self-review"), encoding="utf-8")
+        failed = subprocess.run(finish, capture_output=True, text=True)
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("requires an independent review", failed.stderr)
         review.unlink()
         subprocess.run([*finish, "--review", approved], capture_output=True, text=True, check=True)
         self.assertIn(b"State: done", handoff.read_bytes())

@@ -10,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryFile
 
 sys.dont_write_bytecode = True
 from context_pack import handoff_sections, context_pack, target_workspace
@@ -18,7 +19,7 @@ from prune_memory import DEFAULT_MAX_LINES, prune, read_record, replace_record
 from review_gate import change_paths, decision_for
 from verify_records import (
     ROLLING_HANDOFF, contains_secret, field, handoff_size_error, markdown_lines,
-    meaningful, memory_notes, sections, verify_project,
+    meaningful, memory_notes, sections, verify_candidate, verify_project,
 )
 
 
@@ -103,7 +104,7 @@ def sync_handoff(project: Path, task: str, path_changed: str | None, result: str
         replace_record(path, previous, payload)
 
 
-def run_test(command: str, workspace: Path | None) -> int:
+def run_test(command: str, workspace: Path | None, *, output=None) -> int:
     if workspace is None or not workspace.is_dir():
         raise ValueError("Set Target workspace in handoff.md or pass --workspace")
     arguments = test_arguments(command)
@@ -118,10 +119,36 @@ def run_test(command: str, workspace: Path | None) -> int:
         if any(re.search(r'[&|<>%!^"()]', value) for value in arguments):
             raise ValueError("Windows batch test commands require plain arguments")
     try:
-        return subprocess.run(arguments, cwd=workspace).returncode
+        return subprocess.run(arguments, cwd=workspace, stdout=output,
+                              stderr=subprocess.STDOUT if output is not None else None).returncode
     except OSError as error:
         print(f"Could not start the test command: {error.strerror}", file=sys.stderr, flush=True)
         return 127
+
+
+def review_preflight(args: argparse.Namespace) -> int:
+    workspace = args.workspace.resolve(strict=True)
+    if not workspace.is_dir():
+        raise ValueError("--workspace must be a directory")
+    if bool(args.snapshot_manifest) != bool(args.snapshot_id):
+        raise ValueError("Snapshots require both --snapshot-manifest and --snapshot-id")
+    candidate = {"commit_range": args.commit_range, "manifest": args.snapshot_manifest, "snapshot_id": args.snapshot_id}
+    report = verify_candidate(workspace, **candidate)
+    checks = []
+    for kind, command in args.check:
+        with TemporaryFile() as output:
+            status = run_test(command, workspace, output=output)
+            size = output.seek(0, os.SEEK_END)
+            output.seek(max(0, size - 1500))
+            lines = output.read().decode("utf-8", errors="replace").splitlines()
+        if size > 1500:
+            lines = lines[1:]
+        checks.append({"kind": kind, "command": command, "exit_code": status, "summary": "\n".join(
+            "[redacted]" if contains_secret(line) else line for line in lines[-8:]
+        )})
+    verify_candidate(workspace, **candidate)
+    print(json.dumps({**report, "checks": checks}))
+    return int(any(check["exit_code"] for check in checks))
 
 
 def finish(args: argparse.Namespace, project: Path) -> int:
@@ -217,6 +244,13 @@ def main() -> int:
     gate = commands.add_parser("review-gate", help="Evaluate candidate paths supplied as a JSON array on stdin")
     gate.add_argument("project")
     gate.add_argument("--verified", action="store_true", help="The runtime verified the candidate")
+    preflight = commands.add_parser("review-preflight", help="Verify candidate identity and run agreed review checks")
+    preflight.add_argument("--workspace", required=True, type=Path)
+    candidate = preflight.add_mutually_exclusive_group(required=True)
+    candidate.add_argument("--commit-range")
+    candidate.add_argument("--snapshot-manifest", type=Path)
+    preflight.add_argument("--snapshot-id")
+    preflight.add_argument("--check", action="append", nargs=2, default=[], metavar=("KIND", "COMMAND"))
     for command in (start, end):
         command.add_argument("project")
         command.add_argument("--workspace", type=Path)
@@ -241,6 +275,8 @@ def main() -> int:
     if args.action == "start" and args.max_tokens is not None and args.max_tokens < 1:
         parser.error("--max-tokens must be positive")
     try:
+        if args.action == "review-preflight":
+            return review_preflight(args)
         root = args.runtime_root
         if not root.is_absolute() or root.resolve() != root:
             raise ValueError("The runtime records path must be absolute and without redirects")
@@ -273,6 +309,8 @@ def main() -> int:
         terms = [*args.keyword, sys.stdin.read()] if args.keyword_stdin else args.keyword
         print(context_pack(project, args.workspace, terms, args.max_tokens, guide=True, profile=profile,
                            handoff_task=args.handoff_task))
+    except subprocess.CalledProcessError as error:
+        parser.exit(1, (error.stderr or b"Candidate Git check failed.").decode("utf-8", errors="replace") + "\n")
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"{error}\n")
     return 0

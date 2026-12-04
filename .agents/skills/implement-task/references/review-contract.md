@@ -32,12 +32,27 @@ Set `security_sensitive` to flag controls affected by the diff for the code revi
 3. Save a UTF-8 JSON manifest with the workspace and workspace-relative task paths in sorted order. Verify that paths stay within the target workspace. For each path, record the before and after file kind, SHA-256 of regular file bytes or the link target for a symbolic link, and any changed permission bits relevant to the task. Record absence explicitly. Associate each state with its saved file or original revision. Use the SHA-256 of the saved manifest bytes as `snapshot_id` in the form `sha256:<hex>`. Record the manifest's location as `snapshot_manifest`. Keep submitted artifacts fixed for that round.
 4. Before review, verify the manifest hash and saved file states, then compare the submitted before and after versions. Before accepting the verdict, verify the same manifest and compare its after states with the current task files, including additions and deletions. Check for task changes outside the manifest. If the evidence is missing or any state differs, leave the verdict pending or submit a new candidate after rerunning affected checks. Use test evidence only when it applies to the reviewed after state.
 
+### Candidate preflight
+
+Run preflight before opening a Reviewer session. For a working-tree candidate, pass the snapshot manifest and its ID.
+
+```sh
+python scripts/harness_cli.py review-preflight --workspace "$workspace" \
+  --snapshot-manifest "$manifest" --snapshot-id "$snapshot_id" \
+  --check pytest "python -m pytest -q"
+```
+
+For a committed candidate, use `--commit-range "$base..$head"` in a clean checkout at the head commit. Use forward slashes in snapshot paths. Resolve saved-file paths from the target workspace or from the manifest directory for external snapshots. Repeat `--check KIND "COMMAND"` for the required checks, including the project's lint and coverage commands when applicable. Pass trusted single commands and use the repository's coverage thresholds. Preflight verifies candidate identity before and after the checks, counts changed files, and returns compact JSON with exit codes. A nonzero exit keeps the candidate pending. Omitting check commands verifies identity only.
+
+For additions, record the base revision when available so preflight can confirm the path was absent. For a workspace without Git, record absence during baseline capture before editing.
+
 ## 2. Review entry
 
 Append a new entry to **Review rounds** in `code-review.md`. Keep previous rounds in the report.
 
 ```markdown
 ### Review [task ID] · Round [number] · [date and time]
+- **Review mode:** independent
 - **Commit range:** [exact submitted range]
 - **Test evidence:** [actual results]
 - **Verdict:** APPROVED or CHANGES_REQUESTED

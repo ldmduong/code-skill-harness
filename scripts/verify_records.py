@@ -2,8 +2,12 @@
 """Check project records at session close, before commit, or in CI."""
 
 import argparse
+from hashlib import sha256
+import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import sys
 
@@ -203,6 +207,8 @@ def review_closeout_error(review: str, task: str) -> str:
     if not matching or field(matching[-1], "Verdict") != "APPROVED":
         return "code-review.md: the latest review round for the current task must be APPROVED"
     latest = matching[-1]
+    if field(latest, "Review mode") != "independent":
+        return "code-review.md: Full closeout requires an independent review"
     snapshot = field(latest, "Snapshot ID")
     commit_range = field(latest, "Commit range")
     sha = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
@@ -248,6 +254,125 @@ def git(directory: Path, *args: str) -> bytes:
         ["git", "--literal-pathspecs", "-C", str(directory), *args],
         capture_output=True, check=True,
     ).stdout
+
+
+def candidate_path(root: Path, relative: str) -> Path:
+    if not isinstance(relative, str) or "\\" in relative:
+        raise ValueError("Use forward slashes for workspace-relative candidate paths")
+    path = Path(relative)
+    if path.is_absolute() or path.drive or ".." in path.parts or ".git" in path.parts or not path.parts:
+        raise ValueError("Candidate paths must be workspace-relative and outside .git")
+    target = root / path
+    if target.parent.resolve() != target.parent:
+        raise ValueError(f"Candidate path has a redirected parent: {relative}")
+    return target
+
+
+def verify_file_state(path: Path, expected: dict, *, saved: bool = False) -> None:
+    if not isinstance(expected, dict):
+        raise ValueError("Invalid snapshot file state")
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        mode = 0
+    if not mode:
+        actual = {"kind": "absent"}
+    elif stat.S_ISLNK(mode):
+        actual = {"kind": "symlink", "target": os.readlink(path)}
+    elif stat.S_ISREG(mode):
+        actual = {"kind": "file", "sha256": sha256(path.read_bytes()).hexdigest()}
+    else:
+        raise ValueError(f"Unsupported file type in snapshot: {path}")
+    if any(expected.get(key) != value for key, value in actual.items()):
+        raise ValueError(f"Snapshot state changed: {path}")
+    if not saved and "mode" in expected and actual["kind"] != "absent":
+        expected_mode = expected["mode"]
+        if isinstance(expected_mode, str):
+            expected_mode = int(expected_mode, 8)
+        if type(expected_mode) is not int or expected_mode != stat.S_IMODE(mode):
+            raise ValueError(f"Snapshot mode changed: {path}")
+
+
+def verify_candidate(workspace: Path, *, commit_range: str | None = None,
+                     manifest: Path | None = None, snapshot_id: str | None = None) -> dict:
+    if commit_range is not None:
+        if not re.fullmatch(r"(?:[0-9a-f]{40}\.\.[0-9a-f]{40}|[0-9a-f]{64}\.\.[0-9a-f]{64})", commit_range):
+            raise ValueError("Candidate requires a full base..head commit range")
+        base, head = commit_range.split("..")
+        for revision in (base, head):
+            if git(workspace, "rev-parse", "--verify", f"{revision}^{{commit}}").decode().strip() != revision:
+                raise ValueError("Candidate range endpoints must be commits")
+        index_entries = git(workspace, "ls-files", "-v", "-z").split(b"\0")
+        if any(entry.startswith(b"S ") or entry[:1].islower() for entry in index_entries):
+            raise ValueError("Use a complete checkout without skip-worktree or assume-unchanged entries")
+        if git(workspace, "rev-parse", "HEAD").decode().strip() != head or git(
+            workspace, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none",
+        ):
+            raise ValueError("Use a clean checkout at the candidate commit for its preflight")
+        git(workspace, "diff", "--check", commit_range, "--")
+        paths = git(workspace, "diff", "--name-only", "--no-renames", "-z", commit_range, "--").split(b"\0")[:-1]
+        if not paths:
+            raise ValueError("Candidate range contains no changed files")
+        return {"candidate": commit_range, "file_count": len(paths)}
+
+    if manifest is None or snapshot_id is None:
+        raise ValueError("Provide a snapshot manifest and its SHA-256 ID")
+    raw = manifest.read_bytes()
+    if snapshot_id != f"sha256:{sha256(raw).hexdigest()}":
+        raise ValueError("Snapshot ID does not match the manifest")
+    data = json.loads(raw)
+    recorded_workspace = data.get("workspace") if isinstance(data, dict) else None
+    if (not isinstance(recorded_workspace, str) or not Path(recorded_workspace).is_absolute()
+            or Path(recorded_workspace).resolve() != workspace):
+        raise ValueError("Snapshot manifest workspace does not match the target")
+    if not isinstance(data.get("files"), list) or not data["files"]:
+        raise ValueError("Snapshot manifest requires candidate files")
+    seen = set()
+    for entry in data["files"]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise ValueError("Invalid snapshot file entry")
+        target = candidate_path(workspace, entry["path"])
+        if target in seen:
+            raise ValueError(f"Duplicate snapshot path: {entry['path']}")
+        seen.add(target)
+        before, after = entry.get("before"), entry.get("after")
+        verify_file_state(target, after)
+        for state in (before, after):
+            if not isinstance(state, dict) or state.get("kind") not in ("file", "symlink", "absent"):
+                raise ValueError("Invalid snapshot file state")
+            if state["kind"] == "absent" and (state is after or not ("saved_file" in state or "revision" in state)):
+                continue
+            if "saved_file" in state:
+                artifact = candidate_path(workspace, state["saved_file"])
+                if not artifact.exists() and not artifact.is_symlink():
+                    artifact = candidate_path(manifest.resolve().parent, state["saved_file"])
+                verify_file_state(artifact, state, saved=True)
+            elif state is before:
+                revision = state.get("revision", "")
+                if not isinstance(revision, str) or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", revision):
+                    raise ValueError(f"Snapshot baseline missing for {entry['path']}")
+                listing = git(workspace, "ls-tree", "-z", revision, "--", entry["path"])
+                if state["kind"] == "absent":
+                    if listing:
+                        raise ValueError(f"Snapshot baseline path exists in the supplied revision: {entry['path']}")
+                    continue
+                mode = listing.partition(b" ")[0]
+                expected_modes = (b"100644", b"100755") if state["kind"] == "file" else (b"120000",)
+                if mode not in expected_modes:
+                    raise ValueError(f"Snapshot baseline file kind changed: {entry['path']}")
+                if state["kind"] == "file" and "mode" in state:
+                    recorded = state["mode"]
+                    if isinstance(recorded, str):
+                        recorded = int(recorded, 8)
+                    if type(recorded) is not int or bool(recorded & 0o111) != (mode == b"100755"):
+                        raise ValueError(f"Snapshot baseline executable bit changed: {entry['path']}")
+                contents = git(workspace, "cat-file", "blob", f"{revision}:{entry['path']}")
+                actual = {"file": sha256(contents).hexdigest(), "symlink": os.fsdecode(contents)}[state["kind"]]
+                if actual != state.get("sha256" if state["kind"] == "file" else "target"):
+                    raise ValueError(f"Snapshot baseline changed: {entry['path']}")
+        if all(before.get(key) == after.get(key) for key in ("kind", "sha256", "target", "mode")):
+            raise ValueError(f"Snapshot path has no change: {entry['path']}")
+    return {"candidate": snapshot_id, "file_count": len(seen)}
 
 
 def git_root(directory: Path = HARNESS_ROOT) -> Path:

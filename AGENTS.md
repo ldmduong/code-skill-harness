@@ -29,7 +29,7 @@ Honor explicit skill requests. Otherwise route by outcome and open `.agents/skil
 ## Workflow and records
 
 - Use the Review Gate to select Lite or Full. In Lite, handle up to five ordinary files in one pass. Apply matching memory, make the change, test, and check the diff. Routine review covers affected security controls.
-- Default to one session for up to five files unless an independent check is needed. From six files, delegate only where it helps. Use authorized subagents and pass relevant evidence. [Full roles](.agents/skills/implement-task/references/full-workflow.md#roles)
+- Keep Lite in one session by default. In Full, use an authorized fresh Reviewer after preflight. Delegate other roles only where it helps. [Full roles](.agents/skills/implement-task/references/full-workflow.md#roles)
 - Track continuations, changes to four or more files, and formal reviews. Save a handoff only for unfinished work. Add only verified, reusable memory. [Record guide](.agents/skills/implement-task/references/project-records.md)
 - Reuse the context pack. Open only missing or changed ranges.
 

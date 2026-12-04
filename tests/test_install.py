@@ -24,11 +24,13 @@ class InstallerTests(unittest.TestCase):
         return subprocess.run(args, cwd=self.project, env=self.env, capture_output=True, text=True, check=check)
 
     def test_install_with_hook_checks_staged_records_and_can_be_repeated(self):
+        (self.project / "app.py").write_text("def start(): pass\n", encoding="utf-8")
         command = (sys.executable, INSTALLER, self.project, "--profile", "full", "--hook")
         self.run_command(*command, check=True)
         self.assertEqual((self.installed / "profile").read_text().strip(), "full")
         self.assertTrue((self.project / ".claude" / "skills" / "implement-task" / "SKILL.md").is_file())
         self.assertFalse((self.installed / "scripts" / "install_record_hook.py").exists())
+        self.assertNotIn("Repo map (Python)", (self.project / "AGENTS.md").read_text(encoding="utf-8"))
         registered = self.run_command("git", "config", "--local", "--get", "skillharness.source", check=True)
         self.assertEqual(Path(registered.stdout.strip()), INSTALLER.parents[1])
         installed_hook = self.hook.read_bytes()
@@ -43,6 +45,26 @@ class InstallerTests(unittest.TestCase):
         failed = self.run_command("git", "hook", "run", "pre-commit")
         self.assertEqual(failed.returncode, 1)
         self.assertIn("handoff.md: missing Current task", failed.stderr)
+
+    def test_lite_installs_and_refreshes_the_inline_map(self):
+        instructions = self.project / "AGENTS.md"
+        instructions.write_bytes(b"# User instructions\r\n")
+        source = self.project / "app.py"
+        source.write_text("def before(): pass\n", encoding="utf-8")
+        command = (sys.executable, INSTALLER, self.project)
+        self.run_command(*command, check=True)
+        initial = instructions.read_bytes()
+        self.assertTrue(initial.startswith(b"# User instructions\r\n"))
+        self.assertIn(b"app.py: before()", initial)
+        self.assertTrue((self.installed / "scripts" / "repo_map.py").is_file())
+
+        source.write_text("def after(): pass\n", encoding="utf-8")
+        self.run_command(*command, check=True)
+        refreshed = instructions.read_bytes()
+        self.assertIn(b"app.py: after()", refreshed)
+        self.assertNotIn(b"app.py: before()", refreshed)
+        self.assertEqual(refreshed.count(b"skill-harness:repo-map:begin"), 1)
+        self.assertTrue(refreshed.startswith(b"# User instructions\r\n"))
 
     def test_existing_hook_is_preserved_and_hook_can_be_added_later(self):
         self.hook.parent.mkdir(parents=True, exist_ok=True)

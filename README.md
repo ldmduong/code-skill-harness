@@ -42,6 +42,8 @@ Lite is the default and handles ordinary work in one pass. Small tasks can use a
 
 Ask for **Full** when you need formal review for a task, or install with `--profile full` to make it the project default.
 
+The Lite installer embeds a Python repo map of up to 1,400 characters in the project root's `AGENTS.md`. Rerun the installer to refresh the managed map. On a standalone checkout, `scripts/repo_map.py` prints the map for the selected workspace.
+
 ## Project records
 
 The agent keeps reusable lessons in memory.md and progress in a rolling handoff under 400 UTF-8 bytes. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)

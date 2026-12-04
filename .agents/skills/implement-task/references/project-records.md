@@ -28,7 +28,7 @@ Use `--state blocked` for an explicit blocker or `--state in_review` for a pendi
 
 Run tests directly against the target repository. For a finished tracked Lite task, use `python scripts/harness_cli.py finish <project> --mode lite --records-only --summary "Restart fixed and tests passed."`. For formal review use `--mode full`. The CLI overwrites the completed handoff with the latest summary and marks it done. At a pause, use `--records-only --require-handoff` to verify the unfinished handoff after saving it. Add `--memory-updated` only when you saved reusable notes. A pass-through task reports in chat and skips record commands.
 
-Full closeout requires `code-review.md` with an `APPROVED` latest round for the current handoff task, a candidate ID, and test evidence. The installed Full profile enforces this check even when a command requests Lite. Use the pause closeout while review is pending.
+Full closeout requires `code-review.md` with an `APPROVED` latest round for the current handoff task, `Review mode: independent`, a candidate ID, and test evidence. The installed Full profile enforces this check even when a command requests Lite. Use the pause closeout while review is pending.
 
 To write records together, run `python scripts/harness_cli.py finish <project> --records-only --handoff "$handoff" --review "$review" --memory "$note"`, passing Markdown text in each variable. Pass the full rolling handoff and full review document, including existing findings and rounds. Pass a new reusable note to `--memory`, which appends it and can be repeated. The command validates the proposed records before writing them. Use `--test-command "python -m unittest"` in place of `--records-only` when finish should run the tests.
 
