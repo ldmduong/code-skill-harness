@@ -267,29 +267,24 @@ class RollingHandoffTests(unittest.TestCase):
         self.assertGreater(len(saved), 1400)
         paused = [*base, "finish", "example", "--records-only", "--require-handoff"]
         subprocess.run(paused, capture_output=True, text=True, check=True)
-        for arguments, message in (
-            ([*command, "--note", note + "ế"], "maximum of 1400"),
-            ([*command, "--note", note, "--profile", "full"], "maximum of 900"),
-            ([*paused, "--mode", "full"], "maximum of 900"),
-        ):
-            with self.subTest(message=message):
-                result = subprocess.run(arguments, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn(message, result.stderr)
-                self.assertEqual(handoff.read_bytes(), saved)
+        result = subprocess.run([*command, "--note", note + "ế"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("maximum of 1400", result.stderr)
+        self.assertEqual(handoff.read_bytes(), saved)
 
-    def test_full_handoff_enforces_the_utf8_byte_boundary(self):
+    def test_full_handoff_enforces_the_character_boundary(self):
         details = {"goal": "Restore load behavior.", "target": "tests/test_app.py:test_load"}
 
         def render(note):
             return render_handoff("TASK-1", "in_progress", note, "src/app.py:load", "Rerun the check.",
                                   full=True, details=details)
 
-        remaining = 900 - len(render("x")) + 1
-        note = "ế" * (remaining // 3) + "x" * (remaining % 3)
-        self.assertEqual(len(render(note)), 900)
-        with self.assertRaisesRegex(ValueError, "maximum of 900"):
-            render(note + "x")
+        note = "ế" * (2000 - len(render("x").decode("utf-8")) + 1)
+        saved = render(note)
+        self.assertEqual(len(saved.decode("utf-8")), 2000)
+        self.assertGreater(len(saved), 2000)
+        with self.assertRaisesRegex(ValueError, "maximum of 2000"):
+            render(note + "ế")
 
     def test_sync_preserves_notes_and_refuses_to_overwrite_another_run(self):
         sync_handoff(self.project, "Run 1", None, "completed")

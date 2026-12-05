@@ -13,7 +13,7 @@ python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame"
 
 Add `--hook` to install the optional Git pre-commit check in the same command. Add `--profile full` to select the Full workflow.
 
-Open the project in your coding agent. Two prompts cover everyday use.
+Open the project in Codex, Claude Code, Antigravity, or GitHub Copilot and prompt it directly. Both Lite and Full work this way.
 
 - **Start work.** “Fix the Restart button and run the relevant tests.”
 - **Resume work.** “Continue the unfinished task in project pixelgame.”
@@ -44,9 +44,7 @@ Ask for **Full** when you need formal review for a task, or install with `--prof
 
 ## Project records
 
-The agent keeps reusable lessons in memory.md and points to unfinished work in a rolling handoff. The handoff allows up to 1,400 characters in Lite and 900 UTF-8 bytes in Full. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
-
-When installed at the root of a Git checkout, the installer registers the trusted source in that checkout's local Git configuration. `coding-agent-py` discovers the installation automatically when you use `agent run`. The runtime checks the actual candidate before completion. Changes without a trusted classification wait for review. After inspecting the verified diff, run `agent approve <run-id> <candidate-sha>`. Registration is local to the checkout, so run the installer once on a new clone.
+The agent keeps reusable lessons in memory.md and points to unfinished work in a rolling handoff. The handoff allows up to 1,400 characters in Lite and 2,000 characters in Full. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)
 
 ## Skills
 

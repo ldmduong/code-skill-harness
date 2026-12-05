@@ -21,7 +21,7 @@ Save a [rolling handoff](../templates/handoff.md) when tracked work reaches a re
 - **Hypothesis:** Keep it separate from verified facts. Verify it against the current checkout before editing.
 - **Next atomic step:** Give one target and action. Confirm that the target is on the current call path before making the change.
 
-The writer replaces the previous record atomically. Lite allows up to 1,400 characters. Full allows up to 900 UTF-8 bytes. Both limits include headings and line breaks. On escalation, use `--profile full`. Shorten supporting detail first if the record exceeds its limit. Preserve the goal, hard constraints, and next action. The CLI reports how much to cut and preserves the previous record.
+The writer replaces the previous record atomically. Lite allows up to 1,400 characters. Full allows up to 2,000 characters. Both limits include headings and line breaks. On escalation, use `--profile full`. Shorten supporting detail first if the record exceeds its limit. Preserve the goal, hard constraints, and next action. The CLI reports how much to cut and preserves the previous record.
 
 ```sh
 python scripts/harness_cli.py handoff my-app --task RESTART --goal "Restore restart behavior." --constraints "Keep the save format." --files "src/game.py:restart" --note "Not run yet" --target "tests/test_game.py:test_restart" --next "Run the focused test."

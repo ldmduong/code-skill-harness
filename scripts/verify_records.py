@@ -70,18 +70,16 @@ HANDOFF_DEAD_ENDS = "3. Dead ends (do not retry)"
 HANDOFF_HYPOTHESIS = "4. Unverified hypothesis"
 HANDOFF_NEXT = "5. Next atomic step"
 LITE_HANDOFF_MAX_CHARS = 1_400
-FULL_HANDOFF_MAX_BYTES = 900
+FULL_HANDOFF_MAX_CHARS = 2_000
 
 
 def handoff_size_error(text: str, *, full: bool = False) -> str:
-    size, maximum, unit = (
-        (len(text.encode("utf-8")), FULL_HANDOFF_MAX_BYTES, "UTF-8 bytes") if full
-        else (len(text.replace("\r\n", "\n")), LITE_HANDOFF_MAX_CHARS, "characters")
-    )
+    size = len(text.replace("\r\n", "\n"))
+    maximum = FULL_HANDOFF_MAX_CHARS if full else LITE_HANDOFF_MAX_CHARS
     if size <= maximum:
         return ""
     return (
-        f"handoff.md: {size} {unit} with a maximum of {maximum}. Cut at least {size - maximum} {unit}. "
+        f"handoff.md: {size} characters with a maximum of {maximum}. Cut at least {size - maximum} characters. "
         "Shorten supporting detail first. Keep the goal, essential paths, and the exact next action."
     )
 
