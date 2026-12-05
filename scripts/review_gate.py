@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import sys
 
 sys.dont_write_bytecode = True
-from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
+from init_project import HARNESS_ROOT, INSTALL_DIR, PROFILES, project_directory, workflow_profile
 
 
 MAX_ROUNDS = 2
@@ -23,16 +23,15 @@ def project_context(
     project: Path, paths: set[PurePosixPath], terms: list[str], resume: bool, task: str,
 ) -> tuple[list[str], str]:
     from context_pack import (
-        AUTO_MEMORY_BUDGET, COMMON_WORDS, inline_memory, keywords, matching_handoff, memory_matches, memory_outline,
+        AUTO_MEMORY_BUDGET, inline_memory, matching_handoff, memory_matches, memory_outline,
     )
     from prune_memory import read_record
     from verify_records import markdown_lines, memory_notes, sections
 
-    search = keywords(" ".join([*terms, *(path.with_suffix("").as_posix() for path in paths)]))
-    search -= COMMON_WORDS | {"src", "lib", "test", "tests"}
-    text = (read_record(project / "memory.md") or b"").decode("utf-8-sig") if search else ""
+    query = " ".join([*terms, *(path.as_posix() for path in paths)])
+    text = (read_record(project / "memory.md") or b"").decode("utf-8-sig") if query else ""
     memory = sections(markdown_lines(memory_notes(text)))
-    matches = memory_matches(memory, search)
+    matches = memory_matches(memory, query, project=project.name)
     context = ""
     if matches:
         suffix = f"\n+{len(matches) - 2} additional matches in memory.md" if len(matches) > 2 else ""
@@ -106,6 +105,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--self-check", action="store_true", help="The task has clear automated checks")
     parser.add_argument("--require-review", action="store_true", help="Require a formal review")
+    parser.add_argument("--auto-start", action="store_true", help="Return compact startup context for tracked work")
+    parser.add_argument("--workspace", type=Path, help="Target workspace for startup context")
     parser.add_argument(
         "--submitted-rounds", type=int, default=0, help="Rounds already submitted for this task",
     )
@@ -134,6 +135,41 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser, *, root: Path
         tracking.append("formal_review")
     result.update(profile=profile, track_records=bool(tracking), record_reasons=tracking,
                   memory_checked=bool(args.project), memory_context=memory)
+    if args.auto_start and tracking and result["decision"] != "blocked":
+        from context_pack import handoff_context, handoff_sections, limit, target_workspace
+        from prune_memory import read_record
+        from verify_records import field
+
+        if not args.project:
+            parser.error("Tracked --auto-start requires --project")
+        project = project_directory(args.project, root=root)
+        try:
+            metadata, _ = handoff_sections(read_record(project / "handoff.md") or b"")
+            task = args.task or (field(metadata, "Current task") if args.resume else "")
+            workspace = target_workspace(project, metadata if task else [], args.workspace)
+            if workspace is None and root.name == INSTALL_DIR:
+                workspace = root.parent
+            full = result["decision"] == "review"
+            result["startup"] = {
+                "workspace": str(workspace.resolve()) if workspace else None,
+                "handoff_path": str(project / "handoff.md"),
+                "handoff": {key: limit(value, 180) for key, value in handoff_context(project, task).items()},
+                "checklist": [
+                    "Confirm acceptance, reproduce or verify the affected behavior, then edit and check the diff.",
+                    ('Use harness_cli.py review --project <slug> --task <id> --request "<criteria>" '
+                     '--path <file> --check <kind> "<command>". Repeat paths and required checks. '
+                     "Use --base if HEAD differs from the starting revision. Run finish after approval."
+                     if full else "Batch tests and diff inspection. Save a handoff if pausing and run finish."),
+                ],
+            }
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.error(str(error))
+    if tracking and result["decision"] != "blocked" and (root / "tool-guards").is_file():
+        skill = root / ".agents/skills/implement-task/SKILL.md"
+        try:
+            result["implementation_skill"] = skill.read_text(encoding="utf-8-sig")
+        except OSError as error:
+            parser.error(str(error))
     print(json.dumps(result))
     return 1 if result["decision"] == "blocked" else 0
 

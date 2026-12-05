@@ -34,7 +34,24 @@ In the full workflow, choose one goal and plan the next step. Act, verify the re
 
 Record any time, token, or tool-call limits supplied for the run. Use observed usage when available and flag any limit you cannot measure. Treat limits as reasons to stop, separate from the evidence needed to mark the task done.
 
-## Workflow
+## Automated Git workflow
+
+Use the startup checklist returned by `gate --project <slug> --auto-start`. Preserve the starting revision and task paths. For scoped text files, submit and verify the candidate in one command.
+
+```sh
+python scripts/harness_cli.py review --project my-app --task FIX-1 --workspace /path/to/repo \
+  --request "Restore restart and preserve saved files." --base HEAD \
+  --path src/app.py --path tests/test_app.py --check pytest "python -m pytest tests/test_app.py"
+python scripts/harness_cli.py finish my-app
+```
+
+Use `HEAD` only when it represents the starting state on the submitted paths. Repeat `--path` and `--check` as needed. Use the applicable plan or request for acceptance criteria. A saved Goal supplies criteria when `--request` is omitted. Supplied checks run against the snapshot before launching a fresh read-only Codex Reviewer. The CLI stores the snapshot, diff, and Reviewer trace in the checkout's local Git metadata and appends the verdict to the project review record. On approval, `finish` validates the records, transcript, and candidate and marks the handoff done in one call. If review is pending or the task is blocked, pause with `finish --records-only --require-handoff`.
+
+One automated review may run per checkout. If the shell returns a session handle, poll that session until it exits. Retrying the latest recorded snapshot with the same criteria, constraints, and checks returns its verified verdict and transcript. If a forced termination leaves the checkout locked, confirm that the review command and Reviewer have exited before removing the empty `review.lock` directory at the path reported by the CLI.
+
+Use the manual workflow below for non-Git candidates, binary files, or a task baseline unavailable as a Git revision.
+
+## Manual workflow
 
 ### 1. Load context
 

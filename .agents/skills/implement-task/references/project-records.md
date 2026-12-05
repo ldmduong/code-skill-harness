@@ -10,7 +10,7 @@ Keep records under `projects/<project>/`. Use the request and the target reposit
 
 ### Start with a context pack
 
-Run [`python scripts/harness_cli.py start <project> --handoff-task <task-id>`](../../../../scripts/harness_cli.py) only when a tracked task needs saved context you have not loaded. Reuse a handoff and matching memory already read in the session. A completed rolling handoff cannot resume a task. Read missing details by heading or line range. Pass `--workspace` when targeting an external repository. Lite caps its pack at 350 UTF-8 bytes and inlines fewer than 60 code lines. Full can use `--max-tokens 800` on resume. The gate can supply matching memory directly for small tasks.
+Prefer `gate --project <project> --auto-start` for the handoff summary, inline memory, and checklist in one call. Run [`python scripts/harness_cli.py start <project> --handoff-task <task-id>`](../../../../scripts/harness_cli.py) only when a tracked task still needs saved context. A completed rolling handoff cannot resume a task. Read missing details by heading or line range. Pass `--workspace` when targeting an external repository. Lite caps its pack at 350 UTF-8 bytes and inlines fewer than 60 code lines. Full can use `--max-tokens 800` on resume.
 
 ### Session handoff
 
@@ -43,13 +43,15 @@ Run tests directly against the target repository. For a finished tracked Lite ta
 
 Full closeout requires `code-review.md` with an `APPROVED` latest round for the current handoff task, `Review mode: independent`, a candidate ID, and test evidence. The installed Full profile enforces this check even when a command requests Lite. Use the pause closeout while review is pending.
 
+For a verdict recorded by `harness_cli.py review`, run `finish <project>` directly after approval. Finish verifies the saved Reviewer transcript and candidate, checks for an unresolved handoff blocker, and marks the task done. Run separate `verify` only when you need a standalone check.
+
 To write records together, run `python scripts/harness_cli.py finish <project> --records-only --handoff "$handoff" --review "$review" --memory "$note"`, passing Markdown text in each variable. Pass the full rolling handoff and full review document, including existing findings and rounds. Pass a new reusable note to `--memory`, which appends it and can be repeated. The command validates the proposed records before writing them. Use `--test-command "python -m unittest"` in place of `--records-only` when finish should run the tests.
 
 ### Reusable memory
 
 Create a missing file with `python scripts/harness_cli.py init <project> --only memory` only when saving a verified lesson. Keep only the title and actual entries in `memory.md`. Use `## Decision | Topic` for a durable choice, `## Discovery | Topic` for verified behavior, or `## Pitfall | Topic` for a failure to avoid. Give each entry **Takeaway**, **Applies when**, and **Evidence**. Mark outdated entries `[superseded]`. Run `python scripts/harness_cli.py prune <project>` to move them to `memory-archive.md` when notes exceed 200 lines. Keep task state and test logs in the handoff or review contract.
 
-- Use the component and observable behavior or symptom as lookup keys. Write one short sentence per field. Save the stable constraint, the conditions that make it relevant, and one verifiable evidence pointer. Keep the previous fix, call sequence, and investigation history out of memory.
+- Name the component and observable behavior or symptom. Include a concrete module path, filename, or symbol in the heading, Applies when, or Evidence so the gate and start command can match it. Write one short sentence per field. Save the stable constraint, the conditions that make it relevant, and one verifiable evidence pointer. Keep the previous fix, call sequence, and investigation history out of memory.
 - Start from the current request and reproduce or trace the current behavior in the active checkout. Use matching memory to check a hypothesis. Treat old paths and symbols as evidence pointers. Set the entry aside if the current call path or conditions differ.
 
 For older projects, copy the current next action from historical records into a rolling handoff before resuming. Keep archived records for reference.

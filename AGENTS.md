@@ -9,7 +9,7 @@
 
 ## Skill routing
 
-Honor explicit skill requests. Otherwise route by outcome. Load specialists and references when needed.
+For implementation work, **run the gate before opening `implement-task`, its adapter, or its references**. For other work, honor explicit skill requests and route by outcome. Load specialists and references when needed.
 
 | Outcome | Skill |
 | --- | --- |
@@ -28,17 +28,17 @@ Honor explicit skill requests. Otherwise route by outcome. Load specialists and 
 
 ### Implementation intake
 
-1. **From the first intake read or search, cap combined output at 10,000 characters per tool call**, even when batching commands. Narrow paths, symbols, or line ranges before running the call. Confirm acceptance and identify target-relative paths, including likely tests in the same module. From the harness root, run `python scripts/harness_cli.py gate <paths> --kind <logic|bug|api|data|schema|architecture|security|infra|concurrency|docs|typo|format>` **once** before editing, choosing a kind of change. Use `--project <slug>` when known and add `--resume` for continuations. Use `--self-check` for low-risk logic or API work with clear tests, or `--require-review` if core coverage is uncertain.
-2. Load `implement-task` **only after** the gate returns a non-lightweight or tracked outcome. For untracked Lite, use inline `memory_context`, stay in one session, keep the intake output cap, and skip project records. For bugs, form a hypothesis within three reads or searches and run a focused reproduction before editing.
+On installed projects, use `python .skill-harness/scripts/tool_guard.py read PATH [START [END]]` or `python .skill-harness/scripts/tool_guard.py run -- rg ARGS` for bounded reads and searches. Use the implementation instructions returned by the gate when present.
+
+1. **From the first intake read or search, cap combined output at 10,000 characters per read/search tool call across the session**, even when batching commands. Narrow paths, symbols, or line ranges before running the call. Confirm acceptance and identify target-relative paths, including likely tests in the same module. From the harness root, run `python scripts/harness_cli.py gate <paths> --kind <logic|bug|api|data|schema|architecture|security|infra|concurrency|docs|typo|format>` **once within your first 1–3 intake calls** before editing, choosing a kind of change. Use `--project <slug>` when known and add `--resume` for continuations. Use `--self-check` for low-risk logic or API work with clear tests, or `--require-review` if core coverage is uncertain.
+2. Use `--auto-start` with a known project and reuse the returned startup checklist. Load `implement-task` only after a non-lightweight or tracked result when the checklist leaves missing details. For untracked Lite, use inline `memory_context`, stay in one session, keep the intake output cap, and skip project records. For bugs, form a hypothesis within three reads or searches and run a focused reproduction before editing.
 3. Use the gate's routing. Ordinary changes can use **untracked Lite for 1–3 files**, **tracked Lite for 4–5 files**, and **Full for 6 or more files**. Continuations may require tracking at any size. Formal review requirements select Full at any size. Reuse the Lite decision within the same module and file-count band. Rerun when scope reaches 4 or 6 files, crosses modules, or changes the risk or review requirements.
-4. **Lite Self-Diff Audit:** Batch remaining tests and final `git diff` in one shell call. Use that output to check one valid case and one relevant edge case per changed behavior, such as empty, missing, or reversed input. Compare expected behavior with the changed branches and test assertions. Fix mismatches before closing. **Make no separate shell call for the audit.** Report untracked completion in chat.
+4. **Lite Self-Diff Audit:** Batch relevant tests and final `git diff` in one shell call. Use that output to check one valid case and one relevant edge case per changed behavior, such as empty, missing, or reversed input. Compare expected behavior with the changed branches and test assertions. Fix mismatches before closing. **Make no separate shell call for the audit.** Report untracked completion in chat.
 
 ## Workflow and records
 
 - Routine review covers affected security controls.
-- Keep Lite in one session by default. In Full, use an authorized fresh Reviewer after preflight. Delegate other roles only where it helps. [Full roles](.agents/skills/implement-task/references/full-workflow.md#roles)
-- Save a handoff only for unfinished work. Save verified, reusable invariants in memory. Trace the current task's entry point before using a saved path or symbol. [Record guide](.agents/skills/implement-task/references/project-records.md)
-- For a new issue, carry forward only file or module pointers. Use memory for architecture orientation. Reproduce the new bug and read its relevant tests and edge cases before applying an earlier pattern. [Cross-issue handoff](.agents/skills/implement-task/references/project-records.md#starting-a-new-issue)
+- Keep Lite in one session by default. In Full, use `harness_cli.py review` for a scoped Git candidate and `finish` after approval. Delegate other roles only where it helps.
+- Save a handoff only for unfinished work. Save verified, reusable invariants in memory. Trace the current task's entry point before using a saved path or symbol.
+- For a new issue, carry forward only file or module pointers. Use memory for architecture orientation. Reproduce the new bug and read its relevant tests and edge cases before applying an earlier pattern.
 - Reuse the context pack. Open only missing or changed ranges.
-
-Write skills in English with matching YAML `name` and a trigger-only `description` under 35 words combined. Validate metadata and links. Report the outcome, checks, and gaps in the user's language.

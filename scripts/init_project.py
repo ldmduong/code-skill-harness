@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 
 
 HARNESS_ROOT = Path(__file__).resolve().parents[1]
+INSTALL_DIR = ".skill-harness"
 TEMPLATES_DIR = HARNESS_ROOT / ".agents" / "skills" / "implement-task" / "templates"
 RECORDS = ("memory", "code-review", "handoff")
 PROFILES = ("lite", "full")

@@ -9,12 +9,11 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
-from install import INSTALL_DIR
+from init_project import HARNESS_ROOT, INSTALL_DIR, PROFILES, project_directory, workflow_profile
 from prune_memory import read_record
 from review_gate import TRACKING_FILES
 from verify_records import (
-    ROLLING_HANDOFF, STATES, contains_secret, field, git, markdown_lines, meaningful,
+    ROLLING_HANDOFF, STATES, contains_secret, field, git, is_record_template, markdown_lines, meaningful,
     memory_notes, sections, structured_handoff,
 )
 
@@ -29,6 +28,10 @@ PAUSED_STATES = {"blocked", "in_review", "changes_requested"}
 MEMORY_HEADING = re.compile(r"(Decision|Discovery|Pitfall)\s*\|\s*(.+)", re.I)
 HOT_FILE = re.compile(r"\s*[-*]\s+`([^`]+)`(?:\s+L([1-9]\d*)-L([1-9]\d*))?\s*")
 COMMON_WORDS = set("a an and as at by for from in into is of on or the to with task fix add update".split())
+MEMORY_PATH_PARTS = {"src", "lib", "test", "tests"}
+GENERIC_MEMORY_NAMES = MEMORY_PATH_PARTS | {"__init__", "__main__", "app", "base", "config", "conftest",
+                                           "helpers", "index", "main", "settings", "setup", "utils"}
+MEMORY_ANCHOR = re.compile(r"[\w.-]+(?:/[\w.-]+)*")
 
 
 def keywords(text: str) -> set[str]:
@@ -52,8 +55,38 @@ def active_task(task: str, rows: list[str]) -> tuple[str, str]:
     return task, ""
 
 
-def memory_matches(memory: dict[str, list[str]], terms: set[str]) -> list[str]:
-    headings = []
+def memory_anchors(
+    tokens: list[str], roots: set[str], ignored_names: set[str],
+) -> tuple[set[tuple[str, str]], set[str]]:
+    modules = set()
+    names = set()
+    for token in tokens:
+        parts = token.casefold().strip("./-").split("/")
+        if len(parts) > 1 and parts[0] in roots:
+            parts = parts[1:]
+        modules.update((left, right) for left, right in zip(parts, parts[1:])
+                       if left and right and left not in MEMORY_PATH_PARTS and right not in MEMORY_PATH_PARTS)
+        name = parts[-1]
+        stem, dot, suffix = name.partition(".")
+        if not stem or name in ignored_names or stem in GENERIC_MEMORY_NAMES:
+            continue
+        filename = dot and suffix and suffix[0].isalpha()
+        symbol = ("_" in name and not name.startswith("__")) or re.search(r"[a-z][A-Z]", token.rsplit("/", 1)[-1])
+        if filename or symbol:
+            names.add(name)
+    return modules, names
+
+
+def memory_matches(memory: dict[str, list[str]], query: str, *, project: str) -> list[str]:
+    query_tokens = MEMORY_ANCHOR.findall(query.replace("\\", "/"))
+    roots = {token.split("/", 1)[0].casefold() for token in query_tokens if token.count("/") >= 3}
+    roots.update((project.casefold(), re.split(r"[-_]", project.casefold(), maxsplit=1)[0]))
+    ignored = GENERIC_MEMORY_NAMES | COMMON_WORDS | roots | keywords(project) | {project.casefold()}
+    query_modules, query_names = memory_anchors(query_tokens, roots, ignored)
+    if not query_modules and not query_names:
+        return []
+
+    matches = []
     for heading in memory:
         entry = MEMORY_HEADING.fullmatch(heading)
         if (
@@ -61,22 +94,13 @@ def memory_matches(memory: dict[str, list[str]], terms: set[str]) -> list[str]:
             or any(not (char.isprintable() or char == "\t") for char in heading)
         ):
             continue
-        headings.append((len(terms & keywords(entry[2])), heading))
-    matches = [(overlap, heading) for overlap, heading in headings if overlap]
-    if not matches:
-        scope_terms = {term for term in terms - COMMON_WORDS - {"src", "lib", "test", "tests"} if len(term) >= 3}
-        if not scope_terms:
-            return []
-        for _, heading in headings:
-            scope = set()
-            for line in memory[heading]:
-                label, _, value = line.strip().lstrip("-* ").replace("**", "").partition(":")
-                if label.casefold() == "applies when" and not contains_secret(value):
-                    scope.update(keywords(value))
-            overlap = len(scope_terms & scope)
-            if overlap:
-                matches.append((overlap, heading))
-    return [heading for _, heading in sorted(matches, key=lambda item: -item[0])]
+        scope = [entry[2], field(memory[heading], "Applies when"), field(memory[heading], "Evidence")]
+        tokens = MEMORY_ANCHOR.findall(" ".join(value for value in scope if not contains_secret(value)).replace("\\", "/"))
+        modules, names = memory_anchors(tokens, roots, ignored)
+        score = (len(query_modules & modules), len(query_names & names))
+        if any(score):
+            matches.append((score, heading))
+    return [heading for _, heading in sorted(matches, key=lambda item: item[0], reverse=True)]
 
 
 def status(workspace: Path | None) -> list[tuple[str, str]] | None:
@@ -92,6 +116,8 @@ def status(workspace: Path | None) -> list[tuple[str, str]] | None:
         flag, path = entry[:2], entry[3:]
         if "R" in flag or "C" in flag:
             next(paths, None)
+        if flag == "??" and is_record_template(path):
+            continue
         if INSTALL_DIR not in PurePosixPath(path).parts:
             changes.append((flag.replace(" ", "."), path))
     return changes
@@ -373,8 +399,10 @@ def context_pack(
     else:
         guidance = ""
 
+    handoff = handoff_context(project, task_id if task else "") if expanded or lite or is_rolling else {}
+    memory_query = " ".join(terms) if terms else f"{task} {handoff.get('Files', '')}"
     memory = sections(markdown_lines(memory_notes(saved_memory)))
-    matches = memory_matches(memory, search)
+    matches = memory_matches(memory, memory_query, project=project.name)
     task_line = f"Task: {task or 'none open'}" + (f" [{state}]" if state else "")
     if changes is None:
         status_line = "Git status: " + ("unavailable" if workspace else "target workspace unknown")
@@ -384,7 +412,6 @@ def context_pack(
         entries = [f"{flag} {path if not contains_secret(path) else '[redacted]'}" for flag, path in changes]
         status_line = f"Git status: {len(entries)} changed - " + "; ".join(entries)
     lines = [limit(task_line, budget // 5), limit(status_line, budget // 5)]
-    handoff = handoff_context(project, task_id if task else "") if expanded or lite or is_rolling else {}
     divisors = {"Done": 5, "Files": 6, "Next": 3, "Blocker": 7}
     for label, note in handoff.items():
         lines.append(limit(f"{label}: {note}", budget // divisors[label]))

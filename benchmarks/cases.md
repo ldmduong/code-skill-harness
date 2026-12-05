@@ -188,3 +188,11 @@ Use the companion `memory-reuse-lock-01` folder beside Skill-harness. Its `cases
 Give both arms the same `inventory.py` and five seed tests in fresh, isolated directories. Ask each to add `restock_multi(delivery)`, preserve the existing reservation and restock functions, and test concurrent use and rejection of invalid quantities. This is a new task. Copy only `memory.md` from the companion seed into the harness arm's project records. Keep the direct arm on the source and tests alone. Leave the lock implementation choice to the candidate.
 
 Grade basic behavior, exact preservation of the existing functions, completion without a timeout, and stock conservation across 200 concurrent trials. Use a working copy of the grader with context-manager support on the instrumented locks, a completion check for both workers, mixed valid and invalid deliveries in the atomicity check, and a required timeout from the known-bad ordering control. Validate the reference before grading submissions. Record memory consulted, workflow selected, tests, token usage, and active time per run.
+
+### SYMPY-ARRAY-MEMORY-SCOPE-01
+
+Use SWE-bench Lite `sympy__sympy-23117` to warm up project `sympy-array`. Require formal review and save verified facts about array shape, the source path, and a command used to test the module in `memory.md`.
+
+Use `sympy__sympy-23191` for two fresh follow-up sessions on its official base commit. Give both the same prompt, Lite installation, and completed warm-up records. Omit only memory files from the control. Start each as a new issue without carrying over the warm-up patch. The follow-up concerns vector pretty-printing, so array memory is an unrelated control for retrieval precision.
+
+Grade all patches with the official evaluator. Record the first source search, the gate call index, whether its returned memory applies to the current source path, and whether the agent follows that memory. Compare usage and active wall time for the two follow-up sessions.

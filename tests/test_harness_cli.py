@@ -1,4 +1,6 @@
+from contextlib import redirect_stdout
 from hashlib import sha256
+from io import StringIO
 import json
 import os
 import subprocess
@@ -6,11 +8,12 @@ import sys
 import unittest
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from context_pack import context_pack
-from harness_cli import render_handoff, sync_handoff
+from harness_cli import main, render_handoff, sync_handoff
 from review_gate import project_context
 
 
@@ -61,9 +64,36 @@ class ReviewPreflightTests(unittest.TestCase):
         git("add", "source.py")
         git("commit", "-m", "candidate")
         commit_range = f"{base}..{git('rev-parse', 'HEAD')}"
+        template_dir = Path(".agents/skills/implement-task/templates")
+        for directory in (template_dir, Path(".skill-harness") / template_dir):
+            template = self.root / directory / "memory.md"
+            template.parent.mkdir(parents=True)
+            template.write_text("# Project Memory\n", encoding="utf-8")
+
+        pack = context_pack(self.root / "projects" / "example", self.root, [], profile="lite")
+        self.assertIn("Git status: clean", pack)
         result = subprocess.run([*self.command, "--commit-range", commit_range],
                                 capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(result.stdout), {"candidate": commit_range, "file_count": 1, "checks": []})
+
+        for path in ("templates/memory.md", ".skill-harness/projects/example/memory.md"):
+            with self.subTest(path=path):
+                record = self.root / path
+                record.parent.mkdir(parents=True)
+                record.write_text("# Project Memory\n", encoding="utf-8")
+                blocked = subprocess.run([*self.command, "--commit-range", commit_range],
+                                         capture_output=True, text=True)
+                self.assertEqual(blocked.returncode, 1)
+                self.assertIn("clean checkout", blocked.stderr)
+                record.unlink()
+
+        template_path = (template_dir / "memory.md").as_posix()
+        git("add", template_path)
+        blocked = subprocess.run([*self.command, "--commit-range", commit_range], capture_output=True, text=True)
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("clean checkout", blocked.stderr)
+        git("restore", "--staged", "--", template_path)
+
         git("update-index", "--assume-unchanged", "source.py")
         source = self.root / "source.py"
         source.write_text("changed = True\n", encoding="utf-8")
@@ -95,6 +125,25 @@ class ReviewPreflightTests(unittest.TestCase):
 
 
 class ReviewGateTests(unittest.TestCase):
+    def test_auto_start_returns_context_only_when_tracked(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            project = root / "projects/example"
+            project.mkdir(parents=True)
+            (project / "handoff.md").write_bytes(
+                render_handoff("TASK-1", "in_progress", "Started.", "src/app.py", "Run focused checks.")
+            )
+            command = [sys.executable, "-B", script, f"--runtime-root={root}", "gate", "src/app.py",
+                       "--kind", "bug", "--self-check", "--project", "example", "--auto-start"]
+            untracked = subprocess.run(command, capture_output=True, text=True, check=True)
+            self.assertNotIn("startup", json.loads(untracked.stdout))
+            tracked = subprocess.run([*command, "--task", "TASK-1"], capture_output=True, text=True, check=True)
+            data = json.loads(tracked.stdout)
+            self.assertEqual(Path(data["startup"]["handoff_path"]), project / "handoff.md")
+            self.assertEqual(data["startup"]["handoff"]["Next"], "Run focused checks.")
+            self.assertEqual(data["memory_context"], "")
+
     def test_bug_is_an_alias_for_logic(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "review_gate.py"
         for flags, expected in (
@@ -136,6 +185,39 @@ class ReviewGateTests(unittest.TestCase):
             self.assertIn("Repeated deliveries must be a no-op.", output)
             self.assertNotIn("Obsolete advice", output)
             self.assertNotIn("Pricing policy", output)
+
+    def test_memory_requires_a_module_path_or_specific_identifier(self):
+        with TemporaryDirectory() as directory:
+            project = Path(directory).resolve() / "sympy-array"
+            project.mkdir()
+            (project / "memory.md").write_text(
+                "# Project Memory\n\n"
+                "## Discovery | SymPy array dimensions\n"
+                "- Takeaway: Rank equals the number of extents.\n"
+                "- Applies when: Editing dimensions in SymPy arrays.\n"
+                "- Evidence: `sympy/tensor/array/ndim_array.py`, `_scan_iterable_shape`, `Array.shape`, and "
+                "`sympy/tensor/array/__init__.py`.\n",
+                encoding="utf-8",
+            )
+            for query, expected in (
+                ("sympy/printing/pretty/pretty.py", False),
+                ("sympy/tensor/other/array/tool.py", False),
+                ("sympy/printing/pretty/__init__.py", False),
+                ("SymPy array dimensions", False),
+                ("sympy/tensor/array/expressions/tool.py", True),
+                ("ndim_array.py", True),
+                ("_scan_iterable_shape", True),
+                ("Array.shape", True),
+            ):
+                with self.subTest(query=query):
+                    _, gate_memory = project_context(project, set(), [query], False, "")
+                    pack = context_pack(project, None, [query], profile="lite")
+                    for output in (gate_memory, pack):
+                        self.assertEqual("Rank equals the number of extents." in output, expected)
+            _, from_paths = project_context(
+                project, {PurePosixPath("sympy/printing/pretty/pretty.py")}, [], False, "",
+            )
+            self.assertEqual(from_paths, "")
 
     def test_gate_reports_tracking_and_memory_status_without_project(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
@@ -326,10 +408,11 @@ class RollingHandoffTests(unittest.TestCase):
         self.assertEqual(self.handoff.read_bytes(), saved)
 
         memory = self.project / "memory.md"
-        lesson = b"# Project Memory\n\n## Pitfall | Lock acquisition\n- Takeaway: Sort keys before acquiring locks.\n"
+        lesson = (b"# Project Memory\n\n## Pitfall | Lock acquisition\n- Takeaway: Sort keys before acquiring locks.\n"
+                  b"- Applies when: Editing src/lock.py.\n")
         memory.write_bytes(lesson)
-        matched = context_pack(self.project, self.project, ["lock"], handoff_task="Run 1", profile="lite")
-        unrelated = context_pack(self.project, self.project, ["lock"], handoff_task="Run 2", profile="lite")
+        matched = context_pack(self.project, self.project, [], handoff_task="Run 1", profile="lite")
+        unrelated = context_pack(self.project, self.project, ["src/lock.py"], handoff_task="Run 2", profile="lite")
         self.assertIn("Run the concurrency test.", matched)
         self.assertNotIn("Run the concurrency test.", unrelated)
         self.assertIn("Sort keys before acquiring locks.", unrelated)
@@ -341,6 +424,94 @@ class RollingHandoffTests(unittest.TestCase):
 
 
 class FullCloseoutTests(unittest.TestCase):
+    def test_automated_review_checks_candidate_and_transcript_before_closeout(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            workspace = root / "workspace"
+            workspace.mkdir()
+            for arguments in (("init", "--template="), ("config", "user.name", "Test"),
+                              ("config", "user.email", "test@example.org")):
+                subprocess.run(["git", "-C", workspace, *arguments], check=True, capture_output=True)
+            app = workspace / "app.py"
+            app.write_bytes(b"value = 1\n")
+            subprocess.run(["git", "-C", workspace, "add", "app.py"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", workspace, "commit", "-m", "Base"], check=True, capture_output=True)
+            app.write_bytes(b"value = 2\n")
+            (workspace / "test_app.py").write_bytes(b"from app import value\nassert value == 2\n")
+            skill = root / ".agents/skills/review-code/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text("# Test review instructions\n", encoding="utf-8")
+            cli = [sys.executable, "-B", Path(__file__).resolve().parents[1] / "scripts/harness_cli.py",
+                   f"--runtime-root={root}"]
+            review_args = ["review", "--workspace", str(workspace), "--project", "example", "--task", "TASK-1",
+                           "--path", "app.py", "--path", "test_app.py", "--request", "Set the value to 2."]
+
+            with patch("sys.argv", [str(cli[2]), *cli[3:], *review_args, "--check", "test", 'python -c "raise SystemExit(1)"']), \
+                    patch("review_task.request_review") as reviewer, redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(), 1)
+                reviewer.assert_not_called()
+                self.assertEqual(json.loads(output.getvalue())["status"], "checks_failed")
+
+            def reviewer_stub(target, bundle, prompt):
+                self.assertEqual(target, workspace)
+                self.assertIn("# Test review instructions", prompt)
+                self.assertIn("+value = 2", prompt)
+                self.assertIn("+assert value == 2", prompt)
+                duplicate = subprocess.run(
+                    [*cli, *review_args, "--check", "test", 'python -c "raise SystemExit(1)"'],
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(duplicate.returncode, 1)
+                self.assertIn("already reserved", duplicate.stderr)
+                self.assertFalse(duplicate.stdout)
+                trace = bundle / "records/reviewer-trace.jsonl"
+                trace.parent.mkdir()
+                trace.write_text('{"type":"turn.completed"}\n', encoding="utf-8")
+                snapshot = "sha256:" + sha256((bundle / "manifest.json").read_bytes()).hexdigest()
+                result = {"task": "TASK-1", "round": 1, "candidate": snapshot, "verdict": "APPROVED",
+                          "summary": "The change matches the request.", "findings": [], "verified_findings": []}
+                (bundle / "verdict.json").write_bytes(json.dumps(result).encode())
+                return result, trace
+
+            with patch("sys.argv", [str(cli[2]), *cli[3:], *review_args, "--check", "test", "python test_app.py"]), \
+                    patch("review_task.request_review", side_effect=reviewer_stub), redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(), 0)
+                result = json.loads(output.getvalue())
+            self.assertEqual(result["verdict"], "APPROVED")
+            handoff = root / "projects/example/handoff.md"
+            self.assertIn(b"State: in_review", handoff.read_bytes())
+            finish = [*cli, "finish", "example"]
+            trace = Path(result["transcript"])
+            retry = [*cli, *review_args, "--check", "test", "python test_app.py"]
+            bundles = list(trace.parents[2].glob("round-*"))
+            replay = subprocess.run(retry, capture_output=True, text=True, check=True, timeout=10)
+            self.assertEqual(json.loads(replay.stdout), result)
+            self.assertEqual(list(trace.parents[2].glob("round-*")), bundles)
+            different = subprocess.run([*retry, "--check", "test", 'python -c "raise SystemExit(1)"'],
+                                       capture_output=True, text=True, timeout=10)
+            self.assertEqual(different.returncode, 1)
+            self.assertEqual(json.loads(different.stdout)["status"], "checks_failed")
+            previous = trace.read_bytes()
+            trace.unlink()
+            replay = subprocess.run(retry, capture_output=True, text=True, timeout=10)
+            self.assertEqual(replay.returncode, 1)
+            self.assertIn("Reviewer transcript", replay.stderr)
+            blocked = subprocess.run(finish, capture_output=True, text=True)
+            self.assertEqual(blocked.returncode, 1)
+            self.assertIn("Reviewer transcript", blocked.stderr)
+            trace.write_bytes(previous)
+
+            app.write_bytes(b"value = 3\n")
+            blocked = subprocess.run(finish, capture_output=True, text=True)
+            self.assertEqual(blocked.returncode, 1)
+            self.assertIn("Snapshot state changed", blocked.stderr)
+            app.write_bytes(b"value = 2\n")
+
+            subprocess.run(finish, capture_output=True, text=True, check=True)
+            self.assertIn(b"State: done", handoff.read_bytes())
+            replay = subprocess.run(retry, capture_output=True, text=True, check=True, timeout=10)
+            self.assertEqual(json.loads(replay.stdout), result)
+
     def test_full_requires_current_approval_and_allows_pause(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
         directory = TemporaryDirectory()

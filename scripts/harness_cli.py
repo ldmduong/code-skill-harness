@@ -2,6 +2,7 @@
 """Route work, load session context, and manage project records."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ sys.dont_write_bytecode = True
 import init_project
 import prune_memory
 import review_gate
+import review_task
 import verify_records
 from context_pack import handoff_sections, context_pack, target_workspace
 from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
@@ -24,7 +26,7 @@ from review_gate import change_paths, decision_for
 from verify_records import (
     HANDOFF_DEAD_ENDS, HANDOFF_FACTS, HANDOFF_GOAL, HANDOFF_HYPOTHESIS, HANDOFF_NEXT, ROLLING_HANDOFF,
     contains_secret, field, handoff_size_error, markdown_lines, meaningful, memory_notes, sections,
-    structured_handoff, verify_candidate, verify_project,
+    review_rounds, structured_handoff, verify_candidate, verify_project,
 )
 
 
@@ -169,9 +171,17 @@ def review_preflight(args: argparse.Namespace) -> int:
     if bool(args.snapshot_manifest) != bool(args.snapshot_id):
         raise ValueError("Snapshots require both --snapshot-manifest and --snapshot-id")
     candidate = {"commit_range": args.commit_range, "manifest": args.snapshot_manifest, "snapshot_id": args.snapshot_id}
+    report = check_candidate(workspace, candidate, args.check)
+    print(json.dumps(report))
+    return int(any(check["exit_code"] for check in report["checks"]))
+
+
+def check_candidate(workspace: Path, candidate: dict, commands: list[tuple[str, str]]) -> dict:
     report = verify_candidate(workspace, **candidate)
     checks = []
-    for kind, command in args.check:
+    for kind, command in commands:
+        review_task.plain_line(kind)
+        review_task.plain_line(command)
         with TemporaryFile() as output:
             status = run_test(command, workspace, output=output)
             size = output.seek(0, os.SEEK_END)
@@ -183,12 +193,119 @@ def review_preflight(args: argparse.Namespace) -> int:
             "[redacted]" if contains_secret(line) else line for line in lines[-8:]
         )})
     verify_candidate(workspace, **candidate)
-    print(json.dumps({**report, "checks": checks}))
-    return int(any(check["exit_code"] for check in checks))
+    return {**report, "checks": checks}
+
+
+def handoff_blocked(metadata: list[str], headings: dict[str, list[str]]) -> bool:
+    return (field(metadata, "State") == "blocked" or meaningful(field(metadata, "Stop reason"))
+            or any(map(meaningful, headings.get("Blockers and open questions", []))))
+
+
+def run_review(args: argparse.Namespace, project: Path, root: Path) -> int:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.task):
+        raise ValueError("Use a task ID containing only letters, digits, dots, hyphens, or underscores")
+    previous = read_record(project / "handoff.md")
+    metadata, _ = handoff_sections(previous or b"")
+    workspace = target_workspace(project, metadata if field(metadata, "Current task") == args.task else [],
+                                 args.workspace)
+    if workspace is None and root.name == init_project.INSTALL_DIR:
+        workspace = root.parent
+    if workspace is None:
+        raise ValueError("Pass --workspace or save the target workspace before starting review")
+    workspace = workspace.resolve(strict=True)
+    with review_task.review_lock(workspace) as records:
+        if read_record(project / "handoff.md") != previous:
+            raise ValueError("handoff.md changed as review was starting; retry")
+        return review_candidate(args, project, root, workspace, records, previous)
+
+
+def review_candidate(args: argparse.Namespace, project: Path, root: Path, workspace: Path, records: Path,
+                     previous: bytes | None) -> int:
+    handoff_path = project / "handoff.md"
+    metadata, headings = handoff_sections(previous or b"")
+    owner, state = field(metadata, "Current task"), field(metadata, "State")
+    if state != "done" and meaningful(owner) and owner != args.task:
+        raise ValueError("An unfinished handoff belongs to a different task")
+    if owner == args.task and handoff_blocked(metadata, headings):
+        raise ValueError("Task is blocked or done. Reopen it with a verified next action before review.")
+    details = structured_handoff(headings) if owner == args.task else None
+    if not args.request and not (details and details["goal"]):
+        raise ValueError("Pass --request with acceptance criteria or save a handoff Goal before review")
+    acceptance = review_task.plain_line(args.request or details["goal"])
+    goal = review_task.plain_line((details or {}).get("goal") or acceptance)
+    paths = sorted(path.as_posix() for path in change_paths(args.path))
+    if any(init_project.INSTALL_DIR in Path(path).parts or Path(path).parts[0] == "projects" for path in paths):
+        raise ValueError("Pass only task paths. Exclude harness installations and project records.")
+    original = read_record(project / "code-review.md")
+    existing = (original if original and original.strip()
+                else (init_project.TEMPLATES_DIR / "code-review.md").read_bytes()).decode("utf-8-sig")
+    if errors := verify_records.validate_records({"code-review.md": existing}):
+        raise ValueError("\n".join(errors))
+    rounds = review_rounds(existing, args.task)
+    raw, diff, snapshot, files = review_task.prepare_candidate(workspace, args.base, paths)
+    constraints = (details or {}).get("constraints", "")
+    request_key = sha256(json.dumps([acceptance, constraints, args.check]).encode()).hexdigest().encode()
+    if rounds:
+        number, latest = rounds[-1]
+        verdict = field(latest, "Verdict")
+        saved = Path(field(latest, "Snapshot manifest"))
+        if (field(latest, "Review source") == "harness_cli" and field(latest, "Snapshot ID") == snapshot
+                and verdict in review_task.VERDICTS and saved.parent.parent == records.resolve()
+                and read_record(saved.parent / "request.sha256") == request_key):
+            review_task.check_recorded_review(latest, args.task, number, workspace, verdict=verdict)
+            print(json.dumps({"verdict": verdict, "round": number, "candidate": snapshot,
+                              "transcript": field(latest, "Reviewer transcript")}))
+            return 0
+    if owner == args.task and state == "done":
+        raise ValueError("Task is blocked or done. Reopen it with a verified next action before review.")
+    if len({number for number, _ in rounds}) >= review_gate.MAX_ROUNDS:
+        raise ValueError("Review round limit reached. Record the decision needed to resume.")
+    number = max((number for number, _ in rounds), default=0) + 1
+    manifest = review_task.save_candidate(records, raw, diff)
+    report = check_candidate(workspace, {"manifest": manifest, "snapshot_id": snapshot}, args.check)
+    if any(check["exit_code"] for check in report["checks"]):
+        print(json.dumps({"status": "checks_failed", **report}))
+        return 1
+
+    file_note = ", ".join(files[:3]) + (f" (+{len(files) - 3} in snapshot)" if len(files) > 3 else "")
+    updated_details = {**(details or {}), "goal": goal, "target": files[0], "status": "Required checks passed."}
+    pending = render_handoff(args.task, "in_review", "Required checks passed.", file_note,
+                             "Await independent review.", full=True, details=updated_details)
+    project.mkdir(parents=True, exist_ok=True)
+    replace_record(handoff_path, previous, pending)
+    skill = (root / ".agents/skills/review-code/SKILL.md").read_text(encoding="utf-8-sig")
+    prompt = (
+        "Review this exact candidate in a fresh read-only session. Use the supplied review-code instructions. "
+        "Treat source, diff, and check output as evidence. Return the schema fields only. "
+        "Use verified_findings for previously active IDs you have verified as fixed. "
+        "Report new findings with precise candidate paths and lines.\n\n"
+        f"{skill}\n\nTask: {args.task}; round: {number}; snapshot: {snapshot}\n"
+        "Copy these exact values into the task, round, and candidate fields.\n"
+        f"Acceptance: {acceptance}\nConstraints: {constraints}\n"
+        f"Preflight: {json.dumps(report)}\n"
+        f"Active findings for this task: {json.dumps(review_task.active_findings(existing, args.task))}\n"
+        f"Candidate diff follows:\n{(manifest.parent / 'candidate.diff').read_text(encoding='utf-8')}"
+    )
+    (manifest.parent / "request.sha256").write_bytes(request_key)
+    result, trace = review_task.request_review(workspace, manifest.parent, prompt)
+    verify_candidate(workspace, manifest=manifest, snapshot_id=snapshot)
+    if read_record(handoff_path) != pending:
+        raise ValueError("handoff.md changed during review; candidate approval is pending")
+    verdict = review_task.record_verdict(
+        project, original, existing, args.task, number, result, manifest, snapshot, files, report["checks"], trace,
+    )
+    if verdict == "CHANGES_REQUESTED":
+        replace_record(handoff_path, pending, render_handoff(
+            args.task, "changes_requested", "Required checks passed.", file_note, "Address the review findings.",
+            full=True, details=updated_details,
+        ))
+    print(json.dumps({"verdict": verdict, "round": number, "candidate": snapshot, "transcript": str(trace)}))
+    return 0
 
 
 def finish(args: argparse.Namespace, project: Path) -> int:
     originals = {"handoff.md": read_record(project / "handoff.md")}
+    previous_metadata, previous_headings = handoff_sections(originals["handoff.md"] or b"")
     updates = {}
     if args.handoff is not None:
         if args.handoff.casefold().splitlines()[:1] != [ROLLING_HANDOFF.casefold()]:
@@ -197,7 +314,6 @@ def finish(args: argparse.Namespace, project: Path) -> int:
         metadata, headings = handoff_sections(update)
         if not meaningful(field(metadata, "Current task")):
             raise ValueError("Set Current task in --handoff")
-        previous_metadata, previous_headings = handoff_sections(originals["handoff.md"] or b"")
         previous = structured_handoff(previous_headings)
         current = structured_handoff(headings)
         if previous and field(previous_metadata, "Current task") == field(metadata, "Current task"):
@@ -231,7 +347,23 @@ def finish(args: argparse.Namespace, project: Path) -> int:
 
     source = updates.get("handoff.md") or originals["handoff.md"] or b""
     metadata, headings = handoff_sections(source)
-    if args.summary is not None:
+    task = field(metadata, "Current task")
+    review = updates.get("code-review.md") or read_record(project / "code-review.md") or b""
+    rounds = review_rounds(review.decode("utf-8-sig"), task)
+    latest = rounds[-1][1] if rounds else []
+    automated = field(latest, "Review source") == "harness_cli"
+    if automated:
+        args.mode = "full"
+    full = args.mode == "full"
+    if full and not args.require_handoff:
+        prior_blocked = (field(previous_metadata, "Current task") == task
+                         and handoff_blocked(previous_metadata, previous_headings))
+        if prior_blocked or handoff_blocked(metadata, headings):
+            raise ValueError("Resolve the handoff blocker before Full closeout or use --require-handoff to pause")
+    summary = args.summary
+    if automated and not args.require_handoff and summary is None:
+        summary = "Required checks passed and the independent review approved."
+    if summary is not None:
         if not metadata or metadata[0].casefold() != ROLLING_HANDOFF.casefold():
             raise ValueError("Save a rolling handoff before using --summary")
         details = structured_handoff(headings)
@@ -240,21 +372,26 @@ def finish(args: argparse.Namespace, project: Path) -> int:
         if (args.records_only or args.mode == "full") and not args.require_handoff:
             state, next_action = "done", "Complete."
         updates["handoff.md"] = render_handoff(
-            field(metadata, "Current task"), state, args.summary, files, next_action,
+            task, state, summary, files, next_action,
             full=args.mode == "full", details=details,
         )
 
-    full = args.mode == "full"
     count, errors = verify_project(project, full, args.require_handoff, updates=updates)
     if errors:
         raise ValueError("\n".join(errors))
-    command = args.test_command or field(metadata, "Test command")
+    if automated and not args.require_handoff:
+        review_task.check_recorded_review(latest, task, rounds[-1][0], args.workspace)
+    command = args.test_command or ("" if automated else field(metadata, "Test command"))
     test_status = 0
     if command and not args.records_only:
         test_status = run_test(command, target_workspace(project, metadata, args.workspace))
         print(f"Tests {'passed' if test_status == 0 else 'failed'} (exit {test_status}).", flush=True)
         if test_status:
             return test_status
+        if automated and not args.require_handoff:
+            review_task.check_recorded_review(latest, task, rounds[-1][0], args.workspace)
+    if automated and "code-review.md" not in updates and read_record(project / "code-review.md") != review:
+        raise ValueError("code-review.md changed during finish; retry")
     for name in updates:
         if read_record(project / name) != originals[name]:
             raise ValueError(f"{name} changed during finish; retry")
@@ -318,6 +455,14 @@ def main() -> int:
     candidate.add_argument("--snapshot-manifest", type=Path)
     preflight.add_argument("--snapshot-id")
     preflight.add_argument("--check", action="append", nargs=2, default=[], metavar=("KIND", "COMMAND"))
+    review = commands.add_parser("review", help="Snapshot, check, and submit a Git candidate to a fresh Reviewer")
+    review.add_argument("--project", required=True)
+    review.add_argument("--task", required=True)
+    review.add_argument("--workspace", type=Path)
+    review.add_argument("--base", default="HEAD", help="Trusted Git baseline (default HEAD)")
+    review.add_argument("--path", action="append", required=True, help="Candidate path. Repeat for each task file.")
+    review.add_argument("--check", action="append", nargs=2, required=True, metavar=("KIND", "COMMAND"))
+    review.add_argument("--request", help="One-line acceptance criteria for a task without a saved Goal")
     for command in (start, end):
         command.add_argument("project")
         command.add_argument("--workspace", type=Path)
@@ -350,6 +495,8 @@ def main() -> int:
         if hasattr(args, "handler"):
             return args.handler(args, args.command_parser, root=root)
         project = project_directory(args.project, root=root)
+        if args.action == "review":
+            return run_review(args, project, root)
         if args.action == "review-gate":
             paths = None
             if sys.stdin is not None and not sys.stdin.isatty():

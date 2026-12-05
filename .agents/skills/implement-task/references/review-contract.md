@@ -42,7 +42,7 @@ python scripts/harness_cli.py review-preflight --workspace "$workspace" \
   --check pytest "python -m pytest -q"
 ```
 
-For a committed candidate, use `--commit-range "$base..$head"` in a clean checkout at the head commit. Use forward slashes in snapshot paths. Resolve saved-file paths from the target workspace or from the manifest directory for external snapshots. Repeat `--check KIND "COMMAND"` for the required checks, including the project's lint and coverage commands when applicable. Pass trusted single commands and use the repository's coverage thresholds. Preflight verifies candidate identity before and after the checks, counts changed files, and returns compact JSON with exit codes. A nonzero exit keeps the candidate pending. Omitting check commands verifies identity only.
+For a committed candidate, use `--commit-range "$base..$head"` in a clean checkout at the head commit. The clean check ignores untracked harness record templates. Use forward slashes in snapshot paths. Resolve saved-file paths from the target workspace or from the manifest directory for external snapshots. Repeat `--check KIND "COMMAND"` for the required checks, including the project's lint and coverage commands when applicable. Pass trusted single commands and use the repository's coverage thresholds. Preflight verifies candidate identity before and after the checks, counts changed files, and returns compact JSON with exit codes. A nonzero exit keeps the candidate pending. Omitting check commands verifies identity only.
 
 For additions, record the base revision when available so preflight can confirm the path was absent. For a workspace without Git, record absence during baseline capture before editing.
 

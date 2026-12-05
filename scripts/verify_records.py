@@ -13,12 +13,14 @@ import sys
 
 # Keep verification read-only even when importing the shared path validator.
 sys.dont_write_bytecode = True
-from init_project import HARNESS_ROOT, PROFILES, TEMPLATES_DIR, project_directory, workflow_profile
+from init_project import HARNESS_ROOT, INSTALL_DIR, PROFILES, RECORDS, TEMPLATES_DIR, project_directory, workflow_profile
 
 
 STATES = {"todo", "in_progress", "in_review", "changes_requested", "blocked", "done"}
 MEMORY_FILES = ("memory.md", "memory-archive.md")
 RECORD_FILES = ("handoff.md", "code-review.md", *MEMORY_FILES)
+TEMPLATE_PATH = PurePosixPath(TEMPLATES_DIR.relative_to(HARNESS_ROOT).as_posix())
+TEMPLATE_DIRS = (TEMPLATE_PATH, PurePosixPath(INSTALL_DIR) / TEMPLATE_PATH)
 SECRET_MARKERS = re.compile(
     r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----"
     r"|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}"
@@ -237,17 +239,21 @@ def validate_records(texts: dict[str, str], *, require_handoff: bool = False, fu
     return errors
 
 
+def review_rounds(review: str, task: str) -> list[tuple[int, list[str]]]:
+    rounds = "\n".join(sections(markdown_lines(review)).get("Review rounds", []))
+    entries = re.split(r"^\s*###\s+(.+)$", rounds, flags=re.M)
+    task_heading = re.compile(rf"Review {re.escape(task)}\s+·\s+Round ([1-9]\d*)\s+·\s+\S.*")
+    return [(int(match[1]), body.splitlines()) for title, body in zip(entries[1::2], entries[2::2])
+            if (match := task_heading.fullmatch(title.strip()))]
+
+
 def review_closeout_error(review: str, task: str) -> str:
     if not review.strip():
         return "code-review.md: Full closeout requires a review record; save an approved review or pause the task"
-    rounds = "\n".join(sections(markdown_lines(review)).get("Review rounds", []))
-    entries = re.split(r"^\s*###\s+(.+)$", rounds, flags=re.M)
-    task_heading = re.compile(rf"Review {re.escape(task)}\s+·\s+Round [1-9]\d*\s+·\s+\S.*")
-    matching = [body.splitlines() for title, body in zip(entries[1::2], entries[2::2])
-                if task_heading.fullmatch(title.strip())]
-    if not matching or field(matching[-1], "Verdict") != "APPROVED":
+    matching = review_rounds(review, task)
+    if not matching or field(matching[-1][1], "Verdict") != "APPROVED":
         return "code-review.md: the latest review round for the current task must be APPROVED"
-    latest = matching[-1]
+    latest = matching[-1][1]
     if field(latest, "Review mode") != "independent":
         return "code-review.md: Full closeout requires an independent review"
     snapshot = field(latest, "Snapshot ID")
@@ -334,6 +340,11 @@ def verify_file_state(path: Path, expected: dict, *, saved: bool = False) -> Non
             raise ValueError(f"Snapshot mode changed: {path}")
 
 
+def is_record_template(path: str) -> bool:
+    relative = PurePosixPath(path)
+    return relative.parent in TEMPLATE_DIRS and relative.suffix == ".md" and relative.stem in RECORDS
+
+
 def verify_candidate(workspace: Path, *, commit_range: str | None = None,
                      manifest: Path | None = None, snapshot_id: str | None = None) -> dict:
     if commit_range is not None:
@@ -346,9 +357,13 @@ def verify_candidate(workspace: Path, *, commit_range: str | None = None,
         index_entries = git(workspace, "ls-files", "-v", "-z").split(b"\0")
         if any(entry.startswith(b"S ") or entry[:1].islower() for entry in index_entries):
             raise ValueError("Use a complete checkout without skip-worktree or assume-unchanged entries")
-        if git(workspace, "rev-parse", "HEAD").decode().strip() != head or git(
+        if git(workspace, "rev-parse", "HEAD").decode().strip() != head:
+            raise ValueError("Use a clean checkout at the candidate commit for its preflight")
+        changes = git(
             workspace, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none",
-        ):
+        ).split(b"\0")[:-1]
+        if any(not change.startswith(b"?? ") or not is_record_template(os.fsdecode(change[3:]))
+               for change in changes):
             raise ValueError("Use a clean checkout at the candidate commit for its preflight")
         git(workspace, "diff", "--check", commit_range, "--")
         paths = git(workspace, "diff", "--name-only", "--no-renames", "-z", commit_range, "--").split(b"\0")[:-1]
