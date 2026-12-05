@@ -877,3 +877,75 @@ Full successfully called `gate --auto-start` in 3/3 trials, marked 3/3 approved 
 The harness files changed since the previous run include `.agents/skills/implement-task/references/full-workflow.md`, `AGENTS.md`, `README.md`, `scripts/harness_cli.py`, `scripts/install.py`, `scripts/review_gate.py`, `scripts/review_task.py`, `scripts/tool_guard.py`, `tests/test_harness_cli.py`, `tests/test_install.py`. The underlying Codex image and pinned SymPy test dependencies were reused, and all three profiles ran concurrently within each round. Results describe repeated runs on one issue.
 
 Raw traces, shell logs, patches, Reviewer transcripts, and official grading reports are in `swebench-luna-high-23117-n3-native-hooks-20261205-152537/` beside the harness checkout. Combined usage and per-profile statistics are in `audited-trials.json` and `audited-statistics.json`.
+
+## SWE-bench Lite N=1 · Gate recovery · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` once per profile at base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` with Codex CLI 0.173.0 and GPT-6 Luna at high reasoning effort. Tested the working-tree snapshot based on `d4170e3d33676657a3e1a858eae505d5a8500e1b` (manifest SHA-256 `111ec28f88d5ba81070d3ee09e9f8de440fa2897560ef38af5ba1b709399bdd6`). All three fresh containers received the same raw issue prompt as the previous N=3 run. Direct had no harness or project hook. The Lite and Full parent sessions used the vetted project hook and the same isolation and review instructions as the preceding run. SWE-bench 5.0.2 graded the patches separately.
+
+| Profile | Official verdict | Target / regression | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 1/1 · 3/3 | 150,224 | 43,218 | 29.02% | 36.04 s | 6 |
+| Lite | Resolved | 1/1 · 3/3 | 296,312 | 30,895 | 10.54% | 81.86 s | 13 |
+| Full | Resolved | 1/1 · 3/3 | 1,520,363 | 134,402 | 8.91% | 291.44 s | 55 |
+
+| Profile | Gate decisions (executed shell call) | Native hook calls | First-gate / skill / read denials | Largest guarded output |
+| --- | --- | ---: | ---: | ---: |
+| Direct | n/a | 0 | 0 / 0 / 0 | 0 |
+| Lite | 1 intake (148 chars) · 3 needs_kind (176 chars) · 4 error (687 chars) · 5 review (3,922 chars) · 7 lightweight (301 chars) | 17 | 0 / 1 / 2 | 10,000 |
+| Full | 1 intake (148 chars) · 2 error (687 chars) · 3 review (4,418 chars) · 22 review (966 chars) | 37 | 0 / 2 / 3 | 10,000 |
+
+Lite used 296,312 tokens (+21.1% versus the previous Lite N=3 median). Direct, Lite, and Full completed a local test command with a recorded pass in 0/1, 0/1, and 1/1 trials respectively. Checks performed within automated review are recorded separately in its review artifacts.
+
+Full recorded CHANGES_REQUESTED, APPROVED across 2 captured Reviewer session(s) and completed closeout. Token and shell counts include delegated Reviewers. Wall time includes review and excludes official grading.
+
+Raw traces, patches, Reviewer artifacts, `audited-trials.json`, `audited-statistics.json`, and official reports are in `swebench-luna-high-23117-n1-gate-recovery-20261205-160343/` beside the harness checkout. This run measures one trial per profile on one issue.
+
+### Additional Reviewer case
+
+The first Full Reviewer flagged `Array(numpy.empty((0, 3)))`. The following checks ran in fresh offline containers after the candidates were saved. They are outside the official score.
+
+| Candidate | Observed result | Expected shape preserved |
+| --- | --- | --- |
+| Base | `ValueError: not enough values to unpack (expected 2, got 0)` | No |
+| Direct | `(0,)` | No |
+| Lite | `(0,)` | No |
+| Full | `(0, 3)` | Yes |
+
+## SWE-bench Lite N=3 replay after CLI consolidation · Lite and Full · GPT-6 Luna High · 2026-12-05
+
+Replayed `sympy__sympy-23117` three times each for Lite and Full, at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` with Codex CLI 0.173.0 and GPT-6 Luna High. All 85 source-file hashes matched the original post-consolidation run, whose working tree was based on `b74c1db29a487c255811be39b1b089f77771856b`. The replay used manifest SHA-256 `53854a848a20f8fe7b3d00fc41517913862abf21b5c0de077356ba292f51462b`. Each trial used a fresh container, isolated home, private `/tmp` and network, and empty project records. The raw issue prompt and each profile's workflow instructions matched the original byte for byte. Only the separate SWE-bench 5.0.2 Docker evaluator received the official test patch.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Lite | 1 | Resolved | 187,663 | 55,899 | 30.17% | 63.04 s | 6 |
+| Lite | 2 | Resolved | 119,490 | 12,726 | 10.80% | 42.27 s | 5 |
+| Lite | 3 | Resolved | 202,595 | 32,854 | 16.44% | 66.89 s | 8 |
+| Full | 1 | Resolved | 535,357 | 52,376 | 9.87% | 118.43 s | 16 |
+| Full | 2 | Resolved | 531,102 | 59,806 | 11.36% | 114.77 s | 15 |
+| Full | 3 | Resolved | 618,221 | 67,534 | 11.01% | 107.18 s | 14 |
+
+| Profile | Statistic | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct (historical) | Median | 128,520 | 16,959 | 12.18% | 52.75 s | 4 |
+| Direct (historical) | Mean | 139,968.00 | 20,807.00 | 15.49% | 46.86 s | 4.33 |
+| Lite | Median | 187,663 | 32,854 | 16.44% | 63.04 s | 6 |
+| Lite | Mean | 169,916.00 | 33,826.33 | 19.13% | 57.40 s | 6.33 |
+| Full | Median | 535,357 | 59,806 | 11.01% | 114.77 s | 15 |
+| Full | Mean | 561,560.00 | 59,905.33 | 10.75% | 113.46 s | 15.00 |
+
+### Change from the original run on the same source snapshot
+
+| Profile | Statistic | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Lite | Median | +4,957 | +12,497 | +4.77 pp | +1.17 s | +0 |
+| Lite | Mean | -22,043.00 | +7,755.00 | +5.66 pp | -2.37 s | +0.33 |
+| Full | Median | +103,041 | +4,622 | -1.92 pp | +7.38 s | +2 |
+| Full | Mean | +150,986.67 | -151.00 | -3.85 pp | +3.73 s | +0.67 |
+
+Official grading recorded 6/6 patches passing the target test and all three regressions. Lite first attempted the gate at shell calls 2, 2, 2. It read the implementation skill before the gate in 1/3 runs and passed local tests in 1/3 runs.
+
+Full reached an independently recorded approval in 3/3 runs and recorded completed closeout in 3/3 runs. Tokens and shell calls include the parent and all 3 captured Reviewer sessions. Time includes review and excludes setup and grading. The uncached percentage uses total input per trial as its denominator.
+
+Direct uses the archived pre-consolidation N=3 baseline. The underlying runner was rebuilt from the available image with the same Codex version and pinned SymPy test dependencies. Differences across repeats reflect variation on one issue under the measured conditions.
+
+Raw traces, patches, Reviewer artifacts, official reports, `audited-trials.json`, and `audited-statistics.json` are in `swebench-luna-high-23117-n3-post-cli-replay-20261205-201405/` beside the harness checkout.

@@ -164,12 +164,6 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser, *, root: Path
             }
         except (OSError, ValueError, RuntimeError) as error:
             parser.error(str(error))
-    if tracking and result["decision"] != "blocked" and (root / "tool-guards").is_file():
-        skill = root / ".agents/skills/implement-task/SKILL.md"
-        try:
-            result["implementation_skill"] = skill.read_text(encoding="utf-8-sig")
-        except OSError as error:
-            parser.error(str(error))
     print(json.dumps(result))
     return 1 if result["decision"] == "blocked" else 0
 

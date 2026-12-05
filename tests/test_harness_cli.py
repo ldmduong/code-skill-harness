@@ -457,13 +457,6 @@ class FullCloseoutTests(unittest.TestCase):
                 self.assertIn("# Test review instructions", prompt)
                 self.assertIn("+value = 2", prompt)
                 self.assertIn("+assert value == 2", prompt)
-                duplicate = subprocess.run(
-                    [*cli, *review_args, "--check", "test", 'python -c "raise SystemExit(1)"'],
-                    capture_output=True, text=True, timeout=10,
-                )
-                self.assertEqual(duplicate.returncode, 1)
-                self.assertIn("already reserved", duplicate.stderr)
-                self.assertFalse(duplicate.stdout)
                 trace = bundle / "records/reviewer-trace.jsonl"
                 trace.parent.mkdir()
                 trace.write_text('{"type":"turn.completed"}\n', encoding="utf-8")
@@ -482,20 +475,8 @@ class FullCloseoutTests(unittest.TestCase):
             self.assertIn(b"State: in_review", handoff.read_bytes())
             finish = [*cli, "finish", "example"]
             trace = Path(result["transcript"])
-            retry = [*cli, *review_args, "--check", "test", "python test_app.py"]
-            bundles = list(trace.parents[2].glob("round-*"))
-            replay = subprocess.run(retry, capture_output=True, text=True, check=True, timeout=10)
-            self.assertEqual(json.loads(replay.stdout), result)
-            self.assertEqual(list(trace.parents[2].glob("round-*")), bundles)
-            different = subprocess.run([*retry, "--check", "test", 'python -c "raise SystemExit(1)"'],
-                                       capture_output=True, text=True, timeout=10)
-            self.assertEqual(different.returncode, 1)
-            self.assertEqual(json.loads(different.stdout)["status"], "checks_failed")
             previous = trace.read_bytes()
             trace.unlink()
-            replay = subprocess.run(retry, capture_output=True, text=True, timeout=10)
-            self.assertEqual(replay.returncode, 1)
-            self.assertIn("Reviewer transcript", replay.stderr)
             blocked = subprocess.run(finish, capture_output=True, text=True)
             self.assertEqual(blocked.returncode, 1)
             self.assertIn("Reviewer transcript", blocked.stderr)
@@ -509,8 +490,6 @@ class FullCloseoutTests(unittest.TestCase):
 
             subprocess.run(finish, capture_output=True, text=True, check=True)
             self.assertIn(b"State: done", handoff.read_bytes())
-            replay = subprocess.run(retry, capture_output=True, text=True, check=True, timeout=10)
-            self.assertEqual(json.loads(replay.stdout), result)
 
     def test_full_requires_current_approval_and_allows_pause(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"

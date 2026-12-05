@@ -2,9 +2,6 @@
 """Install Code Skill Harness in an existing project for multiple coding agents."""
 
 import argparse
-from hashlib import sha256
-import json
-import os
 from pathlib import Path
 import re
 import shlex
@@ -14,7 +11,6 @@ import sys
 sys.dont_write_bytecode = True
 from init_project import INSTALL_DIR, PROFILES, workflow_profile
 from prune_memory import replace_record
-from tool_guard import SCRIPT
 from verify_records import git, git_root
 
 
@@ -23,13 +19,6 @@ BEGIN = b"<!-- code-skill-harness:begin -->"
 END = b"<!-- code-skill-harness:end -->"
 MAP_BEGIN = b"<!-- skill-harness:repo-map:begin -->"
 MAP_END = b"<!-- skill-harness:repo-map:end -->"
-TOOL_HOOKS = {
-    ".codex/hooks.json": "codex",
-    ".claude/settings.json": "claude",
-    ".github/hooks/skill-harness.json": "copilot",
-    ".agents/hooks.json": "antigravity",
-}
-TOOL_HOOK_MODULE = "_skill_harness_tool_hook"
 INSTRUCTIONS = {
     "AGENTS.md": (
         "For harness tasks, read `.skill-harness/AGENTS.md` from the project root. "
@@ -100,73 +89,12 @@ def skill_adapter(skill: Path) -> bytes:
     description = re.search(r"^description:[^\n]*(?:\n[ \t]+[^\n]*)*", frontmatter[1], re.M)
     if not description:
         raise ValueError(f"missing description for skill {slug}")
-    header = f"---\nname: {slug}\n{description[0]}\n---\n\n"
-    if slug == "implement-task":
-        return (header + "Run the installed harness gate with the task paths. Use the implementation "
-                "workflow from its result when the task requires tracking.\n").encode()
-    return (header +
+    return (
+        f"---\nname: {slug}\n{description[0]}\n---\n\n"
         f"Read `.skill-harness/.agents/skills/{slug}/SKILL.md` from the project root and follow it. "
         "Resolve its relative links from that file's directory. Use this project as the target workspace. "
         "Run shared scripts from `.skill-harness/`.\n"
     ).encode()
-
-
-def tool_hook_config(original: bytes, client: str) -> bytes:
-    config = json.loads(original.decode("utf-8-sig")) if original.strip() else {}
-    if not isinstance(config, dict):
-        raise ValueError(f"{client} hook configuration must be a JSON object")
-    initial = json.dumps(config)
-    digest = sha256((SOURCE / "scripts/tool_guard.py").read_bytes()).hexdigest()
-    bootstrap = (
-        "import hashlib,json,sys; from pathlib import Path; p=json.load(sys.stdin); "
-        "d=Path(p.get('cwd') or '.').resolve(); "
-        "roots=(d, *d.parents, *(Path(x) for x in p.get('workspacePaths', []))); "
-        f"files=(r/'{SCRIPT}' for r in roots); expected='{digest}'; "
-        "code=next(((f,b) for f in files if f.is_file() if hashlib.sha256(b:=f.read_bytes()).hexdigest()==expected), None); "
-        f"m={{'__name__':'{TOOL_HOOK_MODULE}'}}; "
-        "sys.exit(2) if code is None else exec(compile(code[1], str(code[0]), 'exec'), m); "
-        "m['hook'](p, *sys.argv[1:])"
-    )
-    if client == "antigravity":
-        events = config.setdefault("skill-harness-tool-guards", {})
-    else:
-        if client == "copilot" and config.setdefault("version", 1) != 1:
-            raise ValueError("Copilot tool hooks require configuration version 1")
-        events = config.setdefault("hooks", {})
-    if not isinstance(events, dict):
-        raise ValueError(f"{client} hook events must be an object")
-    for event in ("pre", "post") if client in ("claude", "copilot") else ("pre",):
-        name = event.title() + "ToolUse"
-        arguments = f'-B -c "{bootstrap}" {client} {event}'
-        posix = f"python3 {arguments}"
-        windows = f"python {arguments}"
-        handler = {"type": "command", "command": windows if os.name == "nt" else posix}
-        if client == "copilot":
-            name = name[0].lower() + name[1:]
-            group = {"type": "command", "bash": posix, "powershell": windows, "cwd": ".", "timeoutSec": 10}
-        else:
-            if client == "codex":
-                handler.update(command=posix, commandWindows=windows)
-            if client == "claude" and event == "pre":
-                handler["onFailure"] = "block"
-            group = {"hooks": [handler]}
-            if client == "antigravity":
-                group["matcher"] = "*"
-        groups = events.setdefault(name, [])
-        if not isinstance(groups, list):
-            raise ValueError(f"{client} {name} hooks must be an array")
-        if group not in groups:
-            for index, existing in enumerate(groups):
-                if not isinstance(existing, dict):
-                    continue
-                handlers = existing.get("hooks", [existing])
-                if (isinstance(handlers, list) and len(handlers) == 1 and isinstance(handlers[0], dict)
-                        and TOOL_HOOK_MODULE in str(handlers[0].get("command") or handlers[0].get("bash") or "")):
-                    groups[index] = group
-                    break
-            else:
-                groups.append(group)
-    return original if json.dumps(config) == initial else (json.dumps(config, indent=2) + "\n").encode()
 
 
 def install(project: Path, profile: str | None = None) -> None:
@@ -205,19 +133,6 @@ def install(project: Path, profile: str | None = None) -> None:
                 instruction_updates[path] = (original, updated)
             else:
                 additions[path] = updated
-
-    for name, client in TOOL_HOOKS.items():
-        path = destination(project, Path(name))
-        original = path.read_bytes() if path.exists() else b""
-        updated = tool_hook_config(original, client)
-        if updated != original:
-            if path.exists():
-                instruction_updates[path] = (original, updated)
-            else:
-                additions[path] = updated
-    guards = destination(project, Path(INSTALL_DIR) / "tool-guards")
-    if not guards.exists():
-        additions[guards] = b"1\n"
 
     kept = []
     for skill in sorted((SOURCE / ".agents/skills").glob("*/SKILL.md")):

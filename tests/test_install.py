@@ -1,8 +1,5 @@
-import json
 import os
 from pathlib import Path
-import shlex
-import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -45,83 +42,6 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("Task:", pack.stdout)
         verified = self.run_command(*cli, "verify", "example", check=True)
         self.assertIn("Records verified for example", verified.stdout)
-
-    def test_installed_tool_guards_route_reads_and_gate_skill_across_clients(self):
-        settings = self.project / ".claude/settings.json"
-        settings.parent.mkdir()
-        custom = {"matcher": "Write", "hooks": [{"type": "command", "command": "echo existing"}]}
-        settings.write_text(json.dumps({"hooks": {"PreToolUse": [custom]}, "env": {"CUSTOM": "1"}}), encoding="utf-8")
-        self.run_command(sys.executable, INSTALLER, self.project, check=True)
-        claude = json.loads(settings.read_text(encoding="utf-8"))
-        copilot = json.loads((self.project / ".github/hooks/skill-harness.json").read_text(encoding="utf-8"))
-        codex = json.loads((self.project / ".codex/hooks.json").read_text(encoding="utf-8"))
-        antigravity = json.loads((self.project / ".agents/hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(claude["hooks"]["PreToolUse"][0], custom)
-        self.assertEqual(claude["env"], {"CUSTOM": "1"})
-        self.run_command(sys.executable, INSTALLER, self.project, check=True)
-        self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), claude)
-
-        def invoke(command, payload):
-            return subprocess.run([sys.executable, *shlex.split(command)[1:]], cwd=self.project,
-                                  input=json.dumps({"cwd": str(self.project), **payload}),
-                                  capture_output=True, text=True, check=True).stdout
-
-        clients = (
-            (codex["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
-             {"tool_name": "Bash", "tool_input": {"command": "pwd && rg -n Array src"}}),
-            (claude["hooks"]["PreToolUse"][1]["hooks"][0]["command"],
-             {"tool_name": "Read", "tool_input": {"file_path": "src/app.py"}}),
-            (copilot["hooks"]["preToolUse"][0]["bash"],
-             {"toolName": "view", "toolArgs": json.dumps({"path": "src/app.py"})}),
-            (antigravity["skill-harness-tool-guards"]["PreToolUse"][0]["hooks"][0]["command"],
-             {"toolCall": {"name": "run_command", "args": {"CommandLine": "rg -n Array src"}}}),
-        )
-        for command, payload in clients:
-            with self.subTest(command=command.rsplit(" ", 2)[-2]):
-                self.assertIn(" .skill-harness/scripts/tool_guard.py read", invoke(command, payload))
-        codex_pre = clients[0][0]
-        def shell(command):
-            return {"tool_name": "Bash", "tool_input": {"command": command}}
-
-        guard = "python .skill-harness/scripts/tool_guard.py"
-        self.assertIn("Run harness_cli.py gate", invoke(codex_pre, shell("cat .agents/skills/implement-task/SKILL.md")))
-        self.assertEqual(invoke(codex_pre, shell(guard + " run -- rg -n 'a|b' src")), "")
-        self.assertIn("per tool call", invoke(codex_pre, shell(guard + " read a.py && " + guard + " read b.py")))
-        nested = self.project / "nested"
-        shadow = nested / ".skill-harness/scripts/tool_guard.py"
-        shadow.parent.mkdir(parents=True)
-        shadow.write_text("raise RuntimeError('untrusted hook')", encoding="utf-8")
-        self.assertIn("per tool call", invoke(codex_pre, {**shell("rg Array src"), "cwd": str(nested)}))
-        payload = {"toolResult": {"resultType": "success", "textResultForLlm": "x" * 10_001}}
-        result = json.loads(invoke(copilot["hooks"]["postToolUse"][0]["bash"], payload))
-        self.assertEqual(len(result["modifiedResult"]["textResultForLlm"]), 10_000)
-        command = claude["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
-        payload = {"tool_response": {"stdout": "x" * 9_999, "stderr": "more", "interrupted": False}}
-        result = json.loads(invoke(command, payload))["hookSpecificOutput"]["updatedToolOutput"]
-        self.assertEqual(len(result["stdout"]) + len(result["stderr"]), 10_000)
-
-        app = self.project / "app.py"
-        app.write_text("đ" * 10_200, encoding="utf-8")
-        guard_cli = (sys.executable, self.installed / "scripts/tool_guard.py")
-        bounded = subprocess.check_output([*guard_cli, "read", app], cwd=self.project, encoding="utf-8")
-        self.assertEqual(len(bounded), 10_000)
-        self.assertIn("Output truncated", bounded)
-        skill = self.installed / ".agents/skills/implement-task/SKILL.md"
-        denied = self.run_command(*guard_cli, "read", skill)
-        self.assertIn("Run harness_cli.py gate", denied.stderr)
-        if shutil.which("rg"):
-            cli = (*guard_cli, "run", "--", "rg")
-            search = self.run_command(*cli, "-n", "đ", "app.py", check=True)
-            self.assertIn("Output truncated", search.stdout)
-            self.assertEqual(self.run_command(*cli, "not-present", "app.py").returncode, 1)
-            paths = self.run_command(*cli, "--files", "--hidden", ".skill-harness/.agents/skills", check=True)
-            self.assertNotIn("implement-task/SKILL.md", paths.stdout.replace("\\", "/"))
-
-        gate = (sys.executable, self.installed / "scripts/harness_cli.py", "gate", "app.py", "--kind", "bug")
-        lite = self.run_command(*gate, "--self-check", check=True)
-        self.assertNotIn("implementation_skill", json.loads(lite.stdout))
-        full = self.run_command(*gate, "--require-review", check=True)
-        self.assertIn("name: implement-task", json.loads(full.stdout)["implementation_skill"])
 
     def test_install_with_hook_checks_staged_records_and_can_be_repeated(self):
         (self.project / "app.py").write_text("def start(): pass\n", encoding="utf-8")

@@ -2,7 +2,6 @@
 """Route work, load session context, and manage project records."""
 
 import argparse
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -204,35 +203,25 @@ def handoff_blocked(metadata: list[str], headings: dict[str, list[str]]) -> bool
 def run_review(args: argparse.Namespace, project: Path, root: Path) -> int:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.task):
         raise ValueError("Use a task ID containing only letters, digits, dots, hyphens, or underscores")
-    previous = read_record(project / "handoff.md")
-    metadata, _ = handoff_sections(previous or b"")
-    workspace = target_workspace(project, metadata if field(metadata, "Current task") == args.task else [],
-                                 args.workspace)
-    if workspace is None and root.name == init_project.INSTALL_DIR:
-        workspace = root.parent
-    if workspace is None:
-        raise ValueError("Pass --workspace or save the target workspace before starting review")
-    workspace = workspace.resolve(strict=True)
-    with review_task.review_lock(workspace) as records:
-        if read_record(project / "handoff.md") != previous:
-            raise ValueError("handoff.md changed as review was starting; retry")
-        return review_candidate(args, project, root, workspace, records, previous)
-
-
-def review_candidate(args: argparse.Namespace, project: Path, root: Path, workspace: Path, records: Path,
-                     previous: bytes | None) -> int:
     handoff_path = project / "handoff.md"
+    previous = read_record(handoff_path)
     metadata, headings = handoff_sections(previous or b"")
     owner, state = field(metadata, "Current task"), field(metadata, "State")
     if state != "done" and meaningful(owner) and owner != args.task:
         raise ValueError("An unfinished handoff belongs to a different task")
-    if owner == args.task and handoff_blocked(metadata, headings):
+    if owner == args.task and (state == "done" or handoff_blocked(metadata, headings)):
         raise ValueError("Task is blocked or done. Reopen it with a verified next action before review.")
     details = structured_handoff(headings) if owner == args.task else None
     if not args.request and not (details and details["goal"]):
         raise ValueError("Pass --request with acceptance criteria or save a handoff Goal before review")
     acceptance = review_task.plain_line(args.request or details["goal"])
     goal = review_task.plain_line((details or {}).get("goal") or acceptance)
+    workspace = target_workspace(project, metadata if owner == args.task else [], args.workspace)
+    if workspace is None and root.name == init_project.INSTALL_DIR:
+        workspace = root.parent
+    if workspace is None:
+        raise ValueError("Pass --workspace or save the target workspace before starting review")
+    workspace = workspace.resolve(strict=True)
     paths = sorted(path.as_posix() for path in change_paths(args.path))
     if any(init_project.INSTALL_DIR in Path(path).parts or Path(path).parts[0] == "projects" for path in paths):
         raise ValueError("Pass only task paths. Exclude harness installations and project records.")
@@ -242,26 +231,10 @@ def review_candidate(args: argparse.Namespace, project: Path, root: Path, worksp
     if errors := verify_records.validate_records({"code-review.md": existing}):
         raise ValueError("\n".join(errors))
     rounds = review_rounds(existing, args.task)
-    raw, diff, snapshot, files = review_task.prepare_candidate(workspace, args.base, paths)
-    constraints = (details or {}).get("constraints", "")
-    request_key = sha256(json.dumps([acceptance, constraints, args.check]).encode()).hexdigest().encode()
-    if rounds:
-        number, latest = rounds[-1]
-        verdict = field(latest, "Verdict")
-        saved = Path(field(latest, "Snapshot manifest"))
-        if (field(latest, "Review source") == "harness_cli" and field(latest, "Snapshot ID") == snapshot
-                and verdict in review_task.VERDICTS and saved.parent.parent == records.resolve()
-                and read_record(saved.parent / "request.sha256") == request_key):
-            review_task.check_recorded_review(latest, args.task, number, workspace, verdict=verdict)
-            print(json.dumps({"verdict": verdict, "round": number, "candidate": snapshot,
-                              "transcript": field(latest, "Reviewer transcript")}))
-            return 0
-    if owner == args.task and state == "done":
-        raise ValueError("Task is blocked or done. Reopen it with a verified next action before review.")
     if len({number for number, _ in rounds}) >= review_gate.MAX_ROUNDS:
         raise ValueError("Review round limit reached. Record the decision needed to resume.")
     number = max((number for number, _ in rounds), default=0) + 1
-    manifest = review_task.save_candidate(records, raw, diff)
+    manifest, snapshot, files = review_task.prepare_candidate(workspace, args.base, paths)
     report = check_candidate(workspace, {"manifest": manifest, "snapshot_id": snapshot}, args.check)
     if any(check["exit_code"] for check in report["checks"]):
         print(json.dumps({"status": "checks_failed", **report}))
@@ -281,12 +254,11 @@ def review_candidate(args: argparse.Namespace, project: Path, root: Path, worksp
         "Report new findings with precise candidate paths and lines.\n\n"
         f"{skill}\n\nTask: {args.task}; round: {number}; snapshot: {snapshot}\n"
         "Copy these exact values into the task, round, and candidate fields.\n"
-        f"Acceptance: {acceptance}\nConstraints: {constraints}\n"
+        f"Acceptance: {acceptance}\nConstraints: {(details or {}).get('constraints', '')}\n"
         f"Preflight: {json.dumps(report)}\n"
         f"Active findings for this task: {json.dumps(review_task.active_findings(existing, args.task))}\n"
         f"Candidate diff follows:\n{(manifest.parent / 'candidate.diff').read_text(encoding='utf-8')}"
     )
-    (manifest.parent / "request.sha256").write_bytes(request_key)
     result, trace = review_task.request_review(workspace, manifest.parent, prompt)
     verify_candidate(workspace, manifest=manifest, snapshot_id=snapshot)
     if read_record(handoff_path) != pending:

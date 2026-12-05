@@ -13,21 +13,6 @@ python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame"
 
 Add `--hook` to install the optional Git pre-commit check in the same command. Add `--profile full` to select the Full workflow.
 
-### Runtime tool guards
-
-Installation registers project hooks for Codex CLI, Claude Code, GitHub Copilot CLI, and Antigravity. Enable or trust the project hooks in the host if prompted. Keep `python` on PATH on Windows or `python3` on PATH on Linux and macOS. Existing hook entries are preserved.
-
-Use these commands from the project root. Substitute `python3` when using that launcher. Each returns at most 10,000 characters, including a truncation notice. `run` captures stdout and stderr together and preserves the program's exit status.
-
-```sh
-python .skill-harness/scripts/tool_guard.py read src/app.py 20 80
-python .skill-harness/scripts/tool_guard.py run -- rg -n load_config src
-```
-
-The hooks route recognized read and search tools to these commands and reject direct reads of the installed `implement-task` skill. The existing `harness_cli.py gate` returns the skill for tracked work. Untracked Lite keeps the small decision JSON. Claude Code and Copilot CLI also cap supported shell tool results through their post-tool hooks.
-
-Coverage depends on the host having project hooks enabled and surfacing the tool call. Unmediated tools, files loaded internally by the host, and arbitrary shell programs that read files dynamically require host permissions or a controlled runner for strict enforcement.
-
 Open the project in Codex, Claude Code, Antigravity, or GitHub Copilot and prompt it directly. Both Lite and Full work this way.
 
 - **Start work.** “Fix the Restart button and run the relevant tests.”
