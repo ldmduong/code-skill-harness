@@ -42,6 +42,8 @@ Lite is the default and handles ordinary work in one pass. Small tasks can use a
 
 Ask for **Full** when you need formal review for a task, or install with `--profile full` to make it the project default.
 
+For manual checks, run `python scripts/harness_cli.py --help` from the harness root. Use `gate` to route work, `start` to load saved context, and `finish` to close tracked work. The same CLI provides `init`, `prune`, and `verify` for project records.
+
 ## Project records
 
 The agent keeps reusable lessons in memory.md and points to unfinished work in a rolling handoff. The handoff allows up to 1,400 characters in Lite and 2,000 characters in Full. It creates a review record for formal review. [Record commands, templates, and hook setup](.agents/skills/implement-task/references/project-records.md)

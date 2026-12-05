@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start a harness session or run its final tests and record checks."""
+"""Route work, load session context, and manage project records."""
 
 import argparse
 import json
@@ -13,6 +13,10 @@ import sys
 from tempfile import TemporaryFile
 
 sys.dont_write_bytecode = True
+import init_project
+import prune_memory
+import review_gate
+import verify_records
 from context_pack import handoff_sections, context_pack, target_workspace
 from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
 from prune_memory import DEFAULT_MAX_LINES, prune, read_record, replace_record
@@ -269,7 +273,16 @@ def finish(args: argparse.Namespace, project: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime-root", type=Path, default=HARNESS_ROOT, help=argparse.SUPPRESS)
-    commands = parser.add_subparsers(dest="action", required=True)
+    commands = parser.add_subparsers(dest="action", required=True, metavar="COMMAND")
+    for name, module, help_text in (
+        ("gate", review_gate, "Route a task by paths and review requirements"),
+        ("init", init_project, "Initialize project records"),
+        ("prune", prune_memory, "Archive superseded memory entries"),
+        ("verify", verify_records, "Verify session or Git records"),
+    ):
+        command = commands.add_parser(name, help=help_text, description=help_text)
+        module.add_arguments(command)
+        command.set_defaults(handler=module.run, command_parser=command)
     start = commands.add_parser("start", help="Print startup context")
     end = commands.add_parser("finish", help="Run the recorded test command and verify records")
     roll = commands.add_parser("handoff", help="Save or update the rolling handoff")
@@ -292,9 +305,12 @@ def main() -> int:
     change = sync.add_mutually_exclusive_group(required=True)
     change.add_argument("--file")
     change.add_argument("--result", choices=("verified", "completed", "tests_failed", "in_review"))
-    gate = commands.add_parser("review-gate", help="Evaluate candidate paths supplied as a JSON array on stdin")
-    gate.add_argument("project")
-    gate.add_argument("--verified", action="store_true", help="The runtime verified the candidate")
+    runtime_gate = commands.add_parser(
+        "review-gate", description="Runtime integration. Pipe a JSON array of candidate paths to stdin. "
+        "Use gate to route a task for review.",
+    )
+    runtime_gate.add_argument("project")
+    runtime_gate.add_argument("--verified", action="store_true", help="The runtime verified the candidate")
     preflight = commands.add_parser("review-preflight", help="Verify candidate identity and run agreed review checks")
     preflight.add_argument("--workspace", required=True, type=Path)
     candidate = preflight.add_mutually_exclusive_group(required=True)
@@ -331,11 +347,22 @@ def main() -> int:
         root = args.runtime_root
         if not root.is_absolute() or root.resolve() != root:
             raise ValueError("The runtime records path must be absolute and without redirects")
+        if hasattr(args, "handler"):
+            return args.handler(args, args.command_parser, root=root)
         project = project_directory(args.project, root=root)
         if args.action == "review-gate":
-            paths = json.load(sys.stdin)
+            paths = None
+            if sys.stdin is not None and not sys.stdin.isatty():
+                try:
+                    paths = json.load(sys.stdin)
+                except json.JSONDecodeError:
+                    pass
             if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
-                raise ValueError("Send a JSON array of candidate file paths")
+                raise ValueError(
+                    "review-gate expects a JSON array of candidate file paths on stdin from the runtime. "
+                    "To route a task, run: python scripts/harness_cli.py gate <paths> "
+                    "--kind <category> --require-review"
+                )
             print(json.dumps(decision_for(change_paths(paths), workflow_profile(root=root), self_check=args.verified)))
             return 0
         if args.action == "sync-handoff":

@@ -597,3 +597,75 @@ Direct and Full passed both target and regression checks on both issues. Lite pa
 Lite and Full read the handoff and memory on the first tool call of session 2. Their session 1 handoffs measured 1,205 characters and 812 UTF-8 bytes respectively. The checksums matched across the base switch. Lite skipped `start` in session 2. Against the previous Lite sprint, its total tokens fell 23.7%, uncached input fell 5.2%, and shell calls fell from 49 to 41. The official score remained 1/2, with the missed issue changing from `16910` to `13158`. Direct also used fewer tokens in the rerun, so the comparison does not isolate the effect of the guidance.
 
 Raw metrics, patches, and official reports are in `swebench-django-sprint-lean-luna-20261204/` beside the harness checkout.
+
+## SWE-bench Lite single-case rerun · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` (empty array construction) once each with Direct, Lite, and Full on base `c5cef2499d6eed024b0db5c792d6ec7c53baa470`. Three Codex CLI 0.173.0 sessions used separate sibling checkouts, the same issue prompt, `gpt-6-luna` at high reasoning effort, and ignored user configuration. Lite and Full used harness commit `7036db9`. The official SWE-bench 5.0.2 evaluator graded all three patches in Linux Docker.
+
+| Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 48,970 | 14.92% | 330,450 | 61.79 s | 9 |
+| Lite | Resolved | 29,505 | 7.81% | 380,914 | 83.33 s | 9 |
+| Full | Resolved | 36,440 | 4.85% | 759,017 | 168.60 s | 18 |
+
+All three passed the target check and all three official regression checks. Full closed with an `APPROVED` snapshot review recorded as independent. Lite used 39.7% less uncached input than Direct and 15.3% more total tokens.
+
+The Direct trace shows a read of the Full checkout's root `AGENTS.md` adapter through a relative sibling path. The evaluator scored each patch separately. The cross-read limits attribution of token and time differences to the workflow alone. Lite's trace contained 62,819 characters of shell output versus 39,506 for Direct, with nine shell calls each. Lite ran its gate twice with the same routing result and retried one malformed search command. It did not open the implementation skill or use any project records.
+
+Token and shell counts come from the top-level CLI traces. The traces do not expose separate Reviewer usage. Total tokens include cached input, and the uncached percentage uses all input tokens as its denominator. Agent runs overlapped. Agent times exclude setup and official grading. Raw traces, patches, and evaluator verdicts are in `swebench-luna-high-23117-20261205/` beside the harness checkout.
+
+## SWE-bench Lite rerun with unified CLI and gate reuse · GPT-6 Luna High · 2026-12-05
+
+Reran `sympy__sympy-23117` with the same base commit, model, reasoning effort, and official SWE-bench 5.0.2 Docker evaluator. Lite and Full used the working tree based on `7036db9` with the unified CLI and gate reuse policy. Each checkout had a separate parent directory. All arms received the same added instruction to stay in their checkout. The Direct trace showed no reads of harness instructions. Full used a shared temporary snapshot directory from the earlier run and rebuilt and verified its manifest against the current checkout.
+
+| Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 27,910 | 12.09% | 232,414 | 46.47 s | 7 |
+| Lite | Resolved | 35,726 | 15.08% | 238,994 | 57.82 s | 6 |
+| Full | Resolved | 40,583 | 3.67% | 1,113,977 | 223.39 s | 27 |
+
+All three passed the target check and all three official regression checks. Lite used `harness_cli.py gate` once with the expected test path included. It took the untracked path and skipped opening the implementation skill and records. Compared with the previous Lite run, it used 37.3% fewer total tokens, 21.1% more uncached input, and three fewer shell calls. Compared with Direct in this rerun, it used 2.8% more total tokens and 28.0% more uncached input with one fewer shell call. Full closed with an `APPROVED` verdict recorded as independent.
+
+This was one run per profile. The changes to the checkout layout, prompt, and workflow prevent attributing the difference to the CLI alone. Metrics come from the top-level CLI traces and do not expose separate Reviewer usage. Raw traces, patches, and official reports are in `swebench-luna-high-23117-unified-cli-20261205/` beside the harness checkout.
+
+## SWE-bench Lite rerun with a 10,000-character exploration cap · GPT-6 Luna High · 2026-12-05
+
+Reran `sympy__sympy-23117` with the previous run's exact prompt, base commit, checkout layout, Codex CLI 0.173.0 model settings, and SWE-bench 5.0.2 Docker evaluator. Lite and Full used the working tree based on `7036db9` with the 10,000-character instruction for untracked Lite reads and searches.
+
+| Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 16,816 | 9.17% | 184,978 | 45.16 s | 6 |
+| Lite | Resolved | 32,081 | 12.28% | 263,961 | 70.08 s | 7 |
+| Full | Resolved | 43,849 | 3.76% | 1,175,040 | 205.66 s | 25 |
+
+All three passed the target check and all three official regression checks. Lite called the gate once. The first combined instruction read and source search returned 26,679 characters before the gate. The largest read or search after the gate returned 5,827 characters. Compared with the previous Lite run, total shell output fell from 56,615 to 38,687 characters, total tokens rose 10.4%, and uncached input fell 10.2%. Full recorded an independent `APPROVED` verdict and completed closeout.
+
+One run per profile measures observed behavior for this case. Token and shell counts come from the top-level CLI traces, which do not provide separate Reviewer usage. Raw traces, patches, and official reports are in `swebench-luna-high-23117-cap-10000-20261205/` beside the harness checkout.
+
+## SWE-bench Lite rerun after the review gate fix · GPT-6 Luna High · 2026-12-05
+
+Reran `sympy__sympy-23117` with the exact previous prompt, base commit, checkout layout, Codex CLI 0.173.0 model settings, and SWE-bench 5.0.2 Docker evaluator. Lite and Full used the working tree based on `7036db9`, with the 10,000-character intake cap moved before the gate and the legacy runtime `review-gate` command hidden from general help.
+
+| Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 23,728 | 9.16% | 260,639 | 48.09 s | 7 |
+| Lite | Resolved | 31,445 | 9.75% | 325,718 | 78.49 s | 10 |
+| Full | Resolved | 48,653 | 3.61% | 1,356,336 | 222.73 s | 29 |
+
+All three patches passed the target check and all three official regression checks. Full called the legacy command zero times, compared with two empty-stdin failures in the prior run. It retried one invalid `gate --kind python` call, then closed with an `APPROVED` verdict recorded as independent. Lite used one gate call. Its first read and search returned 5,985 characters, compared with 26,679 before the instruction moved. Two subsequent Lite reads returned 10,516 and 13,080 characters. The Lite shell-call count includes three failed process launches from Codex's command runner, followed by successful verification.
+
+The run had one trial per profile. The usage counts come from the top-level CLI traces and do not expose separate Reviewer usage. Agent wall times include retries and exclude evaluator time. Raw traces, patches, and official reports are in `swebench-luna-high-23117-gate-fix-20261205/` beside the harness checkout.
+
+## SWE-bench Lite rerun with explicit gate categories · GPT-6 Luna High · 2026-12-05
+
+Reran `sympy__sympy-23117` with the previous prompt, base commit, checkout layout, Codex CLI 0.173.0 model settings, and SWE-bench 5.0.2 Docker evaluator. Lite and Full used the working tree based on `7036db9` with the list of accepted `--kind` values in `AGENTS.md`.
+
+| Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 24,592 | 10.93% | 226,809 | 51.75 s | 7 |
+| Lite | Resolved | 25,268 | 11.40% | 223,732 | 55.21 s | 7 |
+| Full | Resolved | 53,388 | 6.41% | 839,491 | 191.87 s | 21 |
+
+All three patches passed the target check and three official regression checks. Full used `--kind bug` on its first attempt, avoided the legacy `review-gate` command, retried two snapshot checks, and closed with a verdict recorded as independent `APPROVED`. Lite called the gate once and had no process launch errors. Its largest shell output was 6,015 characters. Lite opened the implementation skill before classification, then skipped project records. It used 1.4% fewer total tokens and 2.7% more uncached input than Direct.
+
+There was one trial per profile. The CLI traces do not separate Reviewer usage. Agent wall times exclude official grading. Raw traces, patches, and official reports are in `swebench-luna-high-23117-kind-list-20261205/` beside the harness checkout.

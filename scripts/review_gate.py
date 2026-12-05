@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import sys
 
 sys.dont_write_bytecode = True
-from init_project import PROFILES, project_directory, workflow_profile
+from init_project import HARNESS_ROOT, PROFILES, project_directory, workflow_profile
 
 
 MAX_ROUNDS = 2
@@ -72,7 +72,7 @@ def decision_for(
         reasons.append("round_limit_reached")
     else:
         decision = "review" if reasons else "lightweight"
-    return {
+    result = {
         "decision": decision,
         "workflow": "lite" if decision == "lightweight" else "full",
         "reasons": reasons,
@@ -80,6 +80,9 @@ def decision_for(
         "submitted_rounds": submitted_rounds,
         "max_rounds": MAX_ROUNDS,
     }
+    if decision == "lightweight":
+        result["reuse_policy"] = "VALID_DO_NOT_RERUN_UNLESS_FILES_GT_3_OR_NEW_MODULE"
+    return result
 
 
 def change_paths(values: Iterable[str]) -> set[PurePosixPath]:
@@ -89,8 +92,7 @@ def change_paths(values: Iterable[str]) -> set[PurePosixPath]:
     return paths
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("paths", nargs="*", help="Workspace-relative paths changed by the task")
     parser.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     parser.add_argument("--project", help="Check whether the task needs project records")
@@ -107,7 +109,9 @@ def main() -> int:
     parser.add_argument(
         "--submitted-rounds", type=int, default=0, help="Rounds already submitted for this task",
     )
-    args = parser.parse_intermixed_args()
+
+
+def run(args: argparse.Namespace, parser: argparse.ArgumentParser, *, root: Path = HARNESS_ROOT) -> int:
     if args.submitted_rounds < 0:
         parser.error("--submitted-rounds must be non-negative")
     if (args.keyword or args.resume or args.task) and not args.project:
@@ -115,9 +119,9 @@ def main() -> int:
 
     try:
         paths = change_paths(args.paths)
-        profile = workflow_profile(args.profile)
+        profile = workflow_profile(args.profile, root=root)
         tracking, memory = (
-            project_context(project_directory(args.project), paths, args.keyword, args.resume, args.task)
+            project_context(project_directory(args.project, root=root), paths, args.keyword, args.resume, args.task)
             if args.project else ([], "")
         )
     except (OSError, ValueError, RuntimeError) as error:
@@ -132,6 +136,12 @@ def main() -> int:
                   memory_checked=bool(args.project), memory_context=memory)
     print(json.dumps(result))
     return 1 if result["decision"] == "blocked" else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser)
+    return run(parser.parse_intermixed_args(), parser)
 
 
 if __name__ == "__main__":

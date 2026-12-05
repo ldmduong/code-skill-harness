@@ -23,6 +23,26 @@ class InstallerTests(unittest.TestCase):
     def run_command(self, *args, check=False):
         return subprocess.run(args, cwd=self.project, env=self.env, capture_output=True, text=True, check=check)
 
+    def test_installed_cli_manages_records(self):
+        self.run_command(sys.executable, INSTALLER, self.project, check=True)
+        cli = (sys.executable, self.installed / "scripts" / "harness_cli.py")
+        self.run_command(*cli, "init", "example", "--only", "memory", check=True)
+        memory = self.installed / "projects" / "example" / "memory.md"
+        with memory.open("a", encoding="utf-8") as record:
+            record.write(
+                "\n## Decision | Old behavior [superseded]\n"
+                "- Takeaway: Preserve the old format.\n"
+                "- Applies when: Reading legacy fixtures.\n"
+                "- Evidence: tests/test_format.py\n"
+            )
+        self.run_command(*cli, "prune", "example", "--max-lines", "1", check=True)
+        self.assertNotIn("Old behavior", memory.read_text(encoding="utf-8"))
+        self.assertIn("Old behavior", memory.with_name("memory-archive.md").read_text(encoding="utf-8"))
+        pack = self.run_command(*cli, "start", "example", check=True)
+        self.assertIn("Task:", pack.stdout)
+        verified = self.run_command(*cli, "verify", "example", check=True)
+        self.assertIn("Records verified for example", verified.stdout)
+
     def test_install_with_hook_checks_staged_records_and_can_be_repeated(self):
         (self.project / "app.py").write_text("def start(): pass\n", encoding="utf-8")
         command = (sys.executable, INSTALLER, self.project, "--profile", "full", "--hook")

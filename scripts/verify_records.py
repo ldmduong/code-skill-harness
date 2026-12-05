@@ -465,15 +465,16 @@ def verify_git(base: str | None) -> tuple[int, list[str]]:
     return count, errors
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("project", nargs="?", help="Project slug for session verification")
     parser.add_argument("--mode", type=workflow_profile, choices=PROFILES)
     parser.add_argument("--require-handoff", action="store_true", help="The session ended with unfinished work")
     git_mode = parser.add_mutually_exclusive_group()
     git_mode.add_argument("--staged", action="store_true", help="Verify changed records in the Git index")
     git_mode.add_argument("--base", help="Verify records changed from this Git revision to HEAD")
-    args = parser.parse_args()
+
+
+def run(args: argparse.Namespace, parser: argparse.ArgumentParser, *, root: Path = HARNESS_ROOT) -> int:
 
     if args.staged or args.base is not None:
         if args.project or args.mode or args.require_handoff:
@@ -487,8 +488,8 @@ def main() -> int:
         if not args.project:
             parser.error("provide a project, --staged, or --base")
         try:
-            project = project_directory(args.project)
-            mode = "full" if "full" in (args.mode, workflow_profile()) else "lite"
+            project = project_directory(args.project, root=root)
+            mode = "full" if "full" in (args.mode, workflow_profile(root=root)) else "lite"
         except (ValueError, OSError, RuntimeError) as error:
             parser.error(str(error))
         if (mode == "full" or args.require_handoff) and not project.is_dir():
@@ -504,6 +505,12 @@ def main() -> int:
         return 1
     print(f"Records verified for {scope} ({count} files checked).")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser)
+    return run(parser.parse_args(), parser)
 
 
 if __name__ == "__main__":

@@ -43,17 +43,18 @@ def project_directory(slug: str, *, root: Path = HARNESS_ROOT) -> Path:
     return project_dir
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("project", help="Project slug, for example my-app")
     parser.add_argument("--profile", type=workflow_profile, choices=PROFILES)
     parser.add_argument(
         "--only", choices=RECORDS, action="append",
         help="Initialize just this record. Repeat for more records.",
     )
-    args = parser.parse_args()
+
+
+def run(args: argparse.Namespace, parser: argparse.ArgumentParser, *, root: Path = HARNESS_ROOT) -> int:
     try:
-        project_dir = project_directory(args.project)
+        project_dir = project_directory(args.project, root=root)
         names = dict.fromkeys(args.only or ("memory",))
         templates = {
             f"{name}.md": (TEMPLATES_DIR / f"{name}.md").read_bytes()
@@ -82,7 +83,14 @@ def main() -> None:
         parser.error(str(error))
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"Could not initialize project {args.project}: {error}\n")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser)
+    return run(parser.parse_args(), parser)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

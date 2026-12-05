@@ -138,16 +138,18 @@ class ReviewGateTests(unittest.TestCase):
             self.assertNotIn("Pricing policy", output)
 
     def test_gate_reports_tracking_and_memory_status_without_project(self):
-        script = Path(__file__).resolve().parents[1] / "scripts" / "review_gate.py"
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
         for count, tracking in ((2, False), (4, True)):
             with self.subTest(count=count):
                 paths = [f"docs/page{index}.md" for index in range(count)]
                 result = subprocess.run(
-                    [sys.executable, "-B", script, "--profile", "lite", "--kind", "docs", *paths],
+                    [sys.executable, "-B", script, "gate", *paths, "--profile", "lite", "--kind", "docs"],
                     capture_output=True, text=True, check=True,
                 )
                 gate = json.loads(result.stdout)
                 self.assertEqual(gate["decision"], "lightweight")
+                self.assertEqual(gate["workflow"], "lite")
+                self.assertEqual(gate["reuse_policy"], "VALID_DO_NOT_RERUN_UNLESS_FILES_GT_3_OR_NEW_MODULE")
                 self.assertIs(gate["track_records"], tracking)
                 self.assertFalse(gate["memory_checked"])
                 self.assertEqual(gate["memory_context"], "")
@@ -161,8 +163,26 @@ class ReviewGateTests(unittest.TestCase):
         )
         gate = json.loads(result.stdout)
         self.assertEqual(gate["decision"], "review")
+        self.assertNotIn("reuse_policy", gate)
         self.assertEqual(gate["file_count"], 6)
         self.assertIn("multiple_files", gate["reasons"])
+
+    def test_runtime_gate_is_hidden_and_explains_invalid_input(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        command = [sys.executable, "-B", script]
+        help_result = subprocess.run([*command, "--help"], capture_output=True, text=True, check=True)
+        self.assertNotIn("review-gate", help_result.stdout)
+        self.assertIn("Route a task by paths", help_result.stdout)
+        for payload in ("", "not JSON", '{"path": "src/app.py"}'):
+            with self.subTest(payload=payload):
+                result = subprocess.run(
+                    [*command, "review-gate", "example", "--verified"],
+                    input=payload, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("JSON array of candidate file paths on stdin", result.stderr)
+                self.assertIn("scripts/harness_cli.py gate <paths>", result.stderr)
 
     def test_registered_runtime_uses_the_installed_project_profile(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"

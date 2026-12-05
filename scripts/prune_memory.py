@@ -9,7 +9,7 @@ import sys
 from tempfile import NamedTemporaryFile
 
 sys.dont_write_bytecode = True
-from init_project import project_directory
+from init_project import HARNESS_ROOT, project_directory
 from verify_records import contains_secret, split_memory, visible_markdown_lines
 
 
@@ -113,18 +113,19 @@ def prune(project: Path, maximum: int) -> None:
           f"memory.md now has {len(remaining.splitlines())} lines (limit {maximum}).")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("project", help="Project slug, for example my-app")
     parser.add_argument(
         "--max-lines", type=int, default=DEFAULT_MAX_LINES,
         help=f"Prune above this line count (default {DEFAULT_MAX_LINES})",
     )
-    args = parser.parse_args()
+
+
+def run(args: argparse.Namespace, parser: argparse.ArgumentParser, *, root: Path = HARNESS_ROOT) -> int:
     if args.max_lines < 1:
         parser.error("--max-lines must be positive")
     try:
-        project = project_directory(args.project)
+        project = project_directory(args.project, root=root)
         if not project.is_dir():
             raise ValueError("project directory does not exist")
         prune(project, args.max_lines)
@@ -132,7 +133,14 @@ def main() -> None:
         parser.exit(1, "Could not prune project memory: expected UTF-8 records.\n")
     except (OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f"Could not prune project memory: {error}\n")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser)
+    return run(parser.parse_args(), parser)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

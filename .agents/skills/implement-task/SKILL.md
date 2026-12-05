@@ -11,7 +11,7 @@ Handle one task under the [one-session rule](../../../AGENTS.md#workflow-and-rec
 
 ### Review gate
 
-- Follow [implementation intake](../../../AGENTS.md#implementation-intake) to decide when a gate result still applies. If missing, run `python scripts/review_gate.py <paths> --kind <category>` from the harness root before editing. Use target-relative paths and repeat `--kind` for each category.
+- Follow [implementation intake](../../../AGENTS.md#implementation-intake) to decide when a gate result still applies. If missing, run `python scripts/harness_cli.py gate <paths> --kind <category>` from the harness root before editing. Use target-relative paths and repeat `--kind` for each category.
 - Use the [gate options](references/review-gate.md) for project memory and resume. Use `--self-check` for low-risk logic or API work with planned checks at intake and passing checks at close. Pass `--require-review` and add focused regression checks if coverage of affected core behavior or critical failures is uncertain.
 - Follow the result. Use Lite for `lightweight` and Full for `review`. On `blocked`, stop and [record the decision needed](references/project-records.md#session-handoff). Honor pending review rounds.
 - Use the [context pack](references/project-records.md#start-with-a-context-pack) when tracked work needs saved context you have not loaded. If you already read the handoff and relevant memory, reuse them and skip `start`. Keep memory read-only during ordinary work. Read only missing headings or ranges and refresh changed code ranges.
@@ -28,7 +28,7 @@ Use Lite by default for low-risk work within five ordinary files and one session
 
 ### Implementation and closeout
 
-- Batch remaining required checks and final diff inspection in one shell call. Reuse passing checks already run against the final changes. Apply the [intake recheck rule](../../../AGENTS.md#implementation-intake) to scope changes. Group any needed gate recheck with verification where practical.
+- Batch remaining required checks and final diff inspection in one shell call. Reuse passing checks already run against the final changes. Apply the [gate recheck rule](references/review-gate.md#scope-changes) to scope changes. Group any needed gate recheck with verification where practical.
 - With `track_records: false`, reuse inline `memory_context` through closeout. Once the criteria and checks pass, report completion in the final reply. Skip separate status or confirmation calls, record initialization, `start`, record edits, and `finish`.
 - With tracking, follow the [handoff update rules](references/project-records.md#session-handoff) at useful resumption points. Append [tracked closeout](references/project-records.md#verify-project-records) to the final verification call when practical.
 
