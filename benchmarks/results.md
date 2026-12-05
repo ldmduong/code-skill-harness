@@ -669,3 +669,17 @@ Reran `sympy__sympy-23117` with the previous prompt, base commit, checkout layou
 All three patches passed the target check and three official regression checks. Full used `--kind bug` on its first attempt, avoided the legacy `review-gate` command, retried two snapshot checks, and closed with a verdict recorded as independent `APPROVED`. Lite called the gate once and had no process launch errors. Its largest shell output was 6,015 characters. Lite opened the implementation skill before classification, then skipped project records. It used 1.4% fewer total tokens and 2.7% more uncached input than Direct.
 
 There was one trial per profile. The CLI traces do not separate Reviewer usage. Agent wall times exclude official grading. Raw traces, patches, and official reports are in `swebench-luna-high-23117-kind-list-20261205/` beside the harness checkout.
+
+## SWE-bench Lite rerun with delayed skill loading and Self-Diff Audit · GPT-6 Luna High · 2026-12-05
+
+Reran `sympy__sympy-23117` with the previous prompt, base commit, checkout layout, Codex CLI 0.173.0 model settings, and SWE-bench 5.0.2 Docker evaluator. Lite and Full used the working tree based on `1e5b4e8` with the updated intake rules.
+
+| Workflow | Official verdict | Uncached input | Uncached input % | Total tokens | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | Resolved | 19,560 | 6.15% | 319,918 | 58.12 s | 9 |
+| Lite | Resolved | 14,999 | 8.13% | 186,849 | 57.72 s | 6 |
+| Full | Resolved | 61,248 | 7.62% | 811,168 | 202.88 s | 21 |
+
+All three patches passed the target check and the three official regression checks. Lite ran the gate once, skipped the implementation skill and project records, and batched 23 passing tests with `git diff --check` and final diff inspection. Its largest shell output had 6,694 characters. Compared with Direct, Lite used 41.6% fewer total tokens and 23.3% less uncached input. Compared with the previous Lite run, it used 16.5% fewer total tokens and 40.6% less uncached input. Full closed with an `APPROVED` verdict recorded as independent.
+
+There was one trial per profile. Direct's total token count also changed between runs, so the comparison does not isolate the effect of any single intake rule. The top-level CLI traces do not separate Reviewer usage, and agent wall times exclude official grading. Raw traces, patches, and official reports are in `swebench-luna-high-23117-skill-load-audit-20261205/` beside the harness checkout.

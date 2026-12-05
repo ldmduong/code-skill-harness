@@ -22,7 +22,7 @@ For a change to existing core behavior, Lite requires verified existing tests fo
 
 ## Scope changes
 
-`lightweight` results include `reuse_policy: VALID_DO_NOT_RERUN_UNLESS_FILES_GT_3_OR_NEW_MODULE`. Do not rerun for edits or tests in the same module within three ordinary files. Rerun if a fourth file is added, a module boundary is crossed, or a change to sensitive config, core runtime, or review requirements invalidates the decision.
+`lightweight` results include `reuse_policy: VALID_DO_NOT_RERUN_UNLESS_FILES_GT_3_OR_NEW_MODULE` for the untracked path. Reuse the Lite decision for edits or tests in the same module and file-count band. Rerun when scope reaches four files (tracked Lite) or six files (Full), crosses modules, or changes the risk or review requirements. A change from four to five ordinary files in the same module can reuse the tracked decision.
 
 ## Optional `coding-agent-py` integration
 
