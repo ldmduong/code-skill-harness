@@ -342,7 +342,7 @@ class ReviewGateTests(unittest.TestCase):
             self.assertEqual(list(project.iterdir()), [memory])
             for paths, flags in (([], []), (["src/app.py"], ["--require-review"]),
                                  (["src/app.py"], ["--profile", "full"]),
-                                 ([f"src/{index}.py" for index in range(9)], [])):
+                                 ([f"src/{index}.py" for index in range(21)], [])):
                 with self.subTest(paths=paths, flags=flags):
                     formal = subprocess.run([*gate, *paths, *flags], capture_output=True, text=True, check=True)
                     self.assertEqual(json.loads(formal.stdout)["decision"], "review")
@@ -406,7 +406,7 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_gate_reports_tracking_and_memory_status_without_project(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
-        for count, tracking, limit in ((2, False, 3), (3, False, 3), (4, True, 8), (5, True, 8), (6, True, 8), (8, True, 8)):
+        for count, tracking, limit in ((1, False, 8), (8, False, 8), (9, True, 20), (19, True, 20), (20, True, 20)):
             with self.subTest(count=count):
                 paths = [f"docs/page{index}.md" for index in range(count)]
                 result = subprocess.run(
@@ -423,7 +423,7 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_verified_changes_without_trusted_classification_require_review(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
-        paths = [f"src/file {index}.py" for index in range(9)]
+        paths = [f"src/file {index}.py" for index in range(21)]
         result = subprocess.run(
             [sys.executable, "-B", script, "review-gate", "example", "--verified"],
             input=json.dumps(paths), capture_output=True, text=True, check=True,
@@ -431,7 +431,7 @@ class ReviewGateTests(unittest.TestCase):
         gate = json.loads(result.stdout)
         self.assertEqual(gate["decision"], "review")
         self.assertNotIn("reuse_policy", gate)
-        self.assertEqual(gate["file_count"], 9)
+        self.assertEqual(gate["file_count"], 21)
         self.assertIn("multiple_files", gate["reasons"])
 
     def test_runtime_gate_is_hidden_and_explains_invalid_input(self):

@@ -33,7 +33,7 @@ Mở thư mục **pixelgame** trong công cụ AI. Codex và Antigravity dùng A
 
 **1. Giao việc bằng ngôn ngữ tự nhiên.** Ví dụ: “Trong pixelgame, sửa lỗi nút Restart khi chưa có lượt chơi. Giữ nguyên điểm cao và chạy test cho cả lượt đầu lẫn lượt chơi lại.” Chỉ rõ hành vi mong muốn, ràng buộc và cách nhận biết đã xong. Người dùng thường chỉ cần đọc kết quả cuối.
 
-**2. Agent xác định phạm vi.** Gate nhận đường dẫn và loại thay đổi. Với thay đổi thông thường, Lite có thể hoàn thành trong chat khi chạm 1–3 file, theo dõi ở 4–8 file, và chuyển Full từ 9 file. Rủi ro hoặc yêu cầu review có thể nâng mức sớm hơn. Khi có đề nghị sửa thêm ngoài phạm vi, đánh giá lại trước khi tiếp tục.
+**2. Agent xác định phạm vi.** Gate nhận đường dẫn và loại thay đổi. Với thay đổi thông thường, Lite có thể hoàn thành trong chat khi chạm 1–8 file, theo dõi ở 9–20 file, và chuyển Full từ 21 file. Rủi ro hoặc yêu cầu review có thể nâng mức sớm hơn. Khi có đề nghị sửa thêm ngoài phạm vi, đánh giá lại trước khi tiếp tục.
 
 **3. Kiểm chứng.** Yêu cầu tái hiện lỗi trước khi sửa, chạy test mục tiêu và rà diff. Với lỗi biên, chỉ rõ đầu vào và kết quả mong đợi. Ví dụ mảng có shape (0, 3) phải giữ nguyên cả hai chiều. Khi kết thúc, đọc lệnh test thực tế và những trường hợp còn thiếu.
 
