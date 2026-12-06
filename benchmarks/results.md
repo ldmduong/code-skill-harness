@@ -949,3 +949,612 @@ Full reached an independently recorded approval in 3/3 runs and recorded complet
 Direct uses the archived pre-consolidation N=3 baseline. The underlying runner was rebuilt from the available image with the same Codex version and pinned SymPy test dependencies. Differences across repeats reflect variation on one issue under the measured conditions.
 
 Raw traces, patches, Reviewer artifacts, official reports, `audited-trials.json`, and `audited-statistics.json` are in `swebench-luna-high-23117-n3-post-cli-replay-20261205-201405/` beside the harness checkout.
+
+## SWE-bench Lite N=3 · v1.0 working-tree upgrade · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` three times per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `edb73f93e3cf608fdbb7520f05b1dd45039f392fcfb2239061e55a5f9efb00b7`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 124,019 | 11,446 | 9.34% | 40.10 s | 3 |
+| Direct | 2 | resolved | 193,157 | 14,442 | 7.54% | 47.32 s | 7 |
+| Direct | 3 | resolved | 110,390 | 24,169 | 22.09% | 31.00 s | 4 |
+| Lite | 1 | resolved | 336,534 | 28,537 | 8.54% | 67.67 s | 7 |
+| Lite | 2 | resolved | 144,225 | 13,937 | 9.80% | 52.31 s | 6 |
+| Lite | 3 | resolved | 234,042 | 39,113 | 16.88% | 64.43 s | 6 |
+| Full | 1 | resolved | 456,439 | 44,159 | 9.80% | 126.16 s | 26 |
+| Full | 2 | resolved | 657,702 | 83,542 | 12.88% | 215.98 s | 26 |
+| Full | 3 | resolved | 501,954 | 62,885 | 12.63% | 112.69 s | 18 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 3/3 | 124,019 | 14,442 | 9.34% | 40.10 s | 4 |
+| Direct | Mean | 3/3 | 142,522.00 | 16,685.67 | 12.99% | 39.47 s | 4.67 |
+| Lite | Median | 3/3 | 234,042 | 28,537 | 9.80% | 64.43 s | 6 |
+| Lite | Mean | 3/3 | 238,267.00 | 27,195.67 | 11.74% | 61.47 s | 6.33 |
+| Full | Median | 3/3 | 501,954 | 62,885 | 12.63% | 126.16 s | 26 |
+| Full | Mean | 3/3 | 538,698.33 | 63,528.67 | 11.77% | 151.61 s | 23.33 |
+
+Median changes relative to the v1.0 replay. Direct was rerun as a fresh control.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +46,379 | -4,317 | +1.39 s | +0 |
+| Full | -33,403 | +3,079 | +11.39 s | +11 |
+
+| Profile | Passing local test | Skill read before gate | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 0/3 | N/A | N/A | 0/3 |
+| Lite | 3/3 | 1/3 | N/A | 0/3 |
+| Full | 3/3 | 3/3 | 3/3 | 1/3 |
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the second Full trial's Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n3-v1-upgrade-20261205-203242/` beside the harness checkout.
+
+## SWE-bench Lite N=1 · Lean intake and adapter · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `7c4338468e1de5793824a4110958fc77f5dc8b33951b050a30b6d53694ff658f`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 123,279 | 14,930 | 12.23% | 34.00 s | 5 |
+| Lite | 1 | resolved | 127,239 | 21,516 | 17.19% | 54.96 s | 9 |
+| Full | 1 | resolved | 404,237 | 47,279 | 11.83% | 118.65 s | 18 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 123,279 | 14,930 | 12.23% | 34.00 s | 5 |
+| Direct | Mean | 1/1 | 123,279.00 | 14,930.00 | 12.23% | 34.00 s | 5.00 |
+| Lite | Median | 1/1 | 127,239 | 21,516 | 17.19% | 54.96 s | 9 |
+| Lite | Mean | 1/1 | 127,239.00 | 21,516.00 | 17.19% | 54.96 s | 9.00 |
+| Full | Median | 1/1 | 404,237 | 47,279 | 11.83% | 118.65 s | 18 |
+| Full | Mean | 1/1 | 404,237.00 | 47,279.00 | 11.83% | 118.65 s | 18.00 |
+
+Single-run changes relative to the previous N=3 working-tree upgrade medians. N=1 cannot establish a stable improvement. Direct was rerun as a fresh control.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | -106,803 | -7,021 | -9.47 s | +3 |
+| Full | -97,717 | -15,606 | -7.51 s | -8 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 1/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 1/1 | 1/1 | 1/1 | 0/1 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-lean-intake-20261205-205152/` beside the harness checkout.
+
+## SWE-bench Lite N=2 · Project-root intake · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` twice per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `018dba72481ad7ed30045aa17c5496e9fdb701aa605594c20fd141a4cae8d8cf`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 141,353.00 | 18,427.00 | 13.15% | 35.00 s | 5.00 |
+| Direct | 2 | resolved | 143,086.00 | 29,321.00 | 20.67% | 34.05 s | 4.00 |
+| Lite | 1 | resolved | 209,279.00 | 21,704.00 | 10.50% | 63.79 s | 9.00 |
+| Lite | 2 | resolved | 177,882.00 | 25,896.00 | 14.71% | 50.67 s | 6.00 |
+| Full | 1 | resolved | 450,064.00 | 70,637.00 | 15.87% | 119.58 s | 13.00 |
+| Full | 2 | resolved | 289,437.00 | 45,466.00 | 15.91% | 97.70 s | 12.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 2/2 | 142,219.50 | 23,874.00 | 16.91% | 34.52 s | 4.50 |
+| Direct | Mean | 2/2 | 142,219.50 | 23,874.00 | 16.91% | 34.52 s | 4.50 |
+| Lite | Median | 2/2 | 193,580.50 | 23,800.00 | 12.60% | 57.23 s | 7.50 |
+| Lite | Mean | 2/2 | 193,580.50 | 23,800.00 | 12.60% | 57.23 s | 7.50 |
+| Full | Median | 2/2 | 369,750.50 | 58,051.50 | 15.89% | 108.64 s | 12.50 |
+| Full | Mean | 2/2 | 369,750.50 | 58,051.50 | 15.89% | 108.64 s | 12.50 |
+
+Median changes relative to the previous N=1 lean-intake run. Both sample sizes are small. Direct was rerun as a fresh control.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +66,342 | +2,284 | +2.27 s | -2 |
+| Full | -34,486 | +10,772 | -10.01 s | -6 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/2 | N/A | N/A | N/A | 0/2 |
+| Lite | 2/2 | 1/2 | 0/2 | N/A | 0/2 |
+| Full | 0/2 | 2/2 | 0/2 | 2/2 | 0/2 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters |
+| --- | ---: | ---: |
+| Direct | 0 | 2 |
+| Lite | 1 | 2 |
+| Full | 0 | 2 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+Lite trial 1 passed the literal category `bug/logic` from the installed instructions, received an argparse error, and retried with `logic`. Its discovery command also returned 32,520 characters. These costs are included. The harness snapshot was frozen throughout the run.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n2-root-intake-20261205-210009/` beside the harness checkout.
+
+## SWE-bench Lite N=1 · Bounded inspect · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `93aa2850fc2af9a87aee5c825360f75c1c40db6139157a1cc7150c6715f51e5e`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 170,021.00 | 16,599.00 | 9.87% | 47.46 s | 6.00 |
+| Lite → Full | 1 | resolved | 525,968.00 | 90,096.00 | 17.30% | 122.55 s | 16.00 |
+| Full | 1 | resolved | 400,274.00 | 51,494.00 | 12.99% | 97.20 s | 13.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 170,021.00 | 16,599.00 | 9.87% | 47.46 s | 6.00 |
+| Direct | Mean | 1/1 | 170,021.00 | 16,599.00 | 9.87% | 47.46 s | 6.00 |
+| Lite | Median | 1/1 | 525,968.00 | 90,096.00 | 17.30% | 122.55 s | 16.00 |
+| Lite | Mean | 1/1 | 525,968.00 | 90,096.00 | 17.30% | 122.55 s | 16.00 |
+| Full | Median | 1/1 | 400,274.00 | 51,494.00 | 12.99% | 97.20 s | 13.00 |
+| Full | Mean | 1/1 | 400,274.00 | 51,494.00 | 12.99% | 97.20 s | 13.00 |
+
+Single-run changes relative to the previous N=2 project-root intake medians. Both sample sizes are small. Direct was rerun as a fresh control.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +332,388 | +66,296 | +65.32 s | +8 |
+| Full | +30,524 | -6,558 | -11.44 s | +0 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 0/1 | 0/1 | 0/1 | 1/1 | 0/1 |
+| Full | 0/1 | 0/1 | 0/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 0 | 3 |
+| Full | 0 | 1 | 3 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The Lite-requested trial omitted `--self-check`. The gate returned `self_check_required` and routed it to Full. It completed an independent review and closeout. Its totals include that Reviewer. This trial does not measure an untracked Lite execution.
+
+Both harness trials used inspect. Full still produced a 26,832-character shell response by batching multiple commands. The 9,000-character cap applies to each inspect invocation, and does not cap the combined output from an arbitrary shell command.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-bounded-inspect-20261205-212056/` beside the harness checkout.
+
+## SWE-bench Lite N=1 · Verification choice and multi-range inspect · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `0c13b3635ed6940d8d1af7a5c1858f72452b699e95a3b15cab3eeb63feba3574`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 125,390.00 | 19,382.00 | 15.64% | 41.82 s | 6.00 |
+| Lite | 1 | resolved | 245,686.00 | 45,077.00 | 18.50% | 58.78 s | 8.00 |
+| Full | 1 | resolved | 480,798.00 | 77,475.00 | 16.29% | 119.24 s | 18.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 125,390.00 | 19,382.00 | 15.64% | 41.82 s | 6.00 |
+| Direct | Mean | 1/1 | 125,390.00 | 19,382.00 | 15.64% | 41.82 s | 6.00 |
+| Lite | Median | 1/1 | 245,686.00 | 45,077.00 | 18.50% | 58.78 s | 8.00 |
+| Lite | Mean | 1/1 | 245,686.00 | 45,077.00 | 18.50% | 58.78 s | 8.00 |
+| Full | Median | 1/1 | 480,798.00 | 77,475.00 | 16.29% | 119.24 s | 18.00 |
+| Full | Mean | 1/1 | 480,798.00 | 77,475.00 | 16.29% | 119.24 s | 18.00 |
+
+Changes relative to the preceding N=1 bounded-inspect run. That run's Lite trial escalated to Full, so its Lite totals include independent review. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | -280,282 | -45,019 | -63.77 s | -8 |
+| Full | +80,524 | +25,981 | +22.04 s | +5 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 0/1 | 0/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 2 | 5 |
+| Full | 0 | 0 | 6 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-gate-range-fix-20261205-212838/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+Lite supplied a file both positionally and through --range, causing the inspector to include the broader positional read before the requested range. It also batched multiple inspect invocations in a shell response measuring 17,595 characters. The per-invocation cap held; the combined shell output remains controlled by the caller. These costs are included.
+
+## SWE-bench Lite N=1 · Explicit range precedence · Direct, Lite, Full · GPT-6 Luna High · 2026-12-05
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `cccc680744e228b6a4821bd9a79754c60330cddd6ea78eee29af573740e9a265`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 85,054.00 | 10,770.00 | 12.80% | 27.28 s | 3.00 |
+| Lite | 1 | resolved | 356,244.00 | 26,279.00 | 7.44% | 86.89 s | 14.00 |
+| Full | 1 | resolved | 556,345.00 | 54,337.00 | 9.86% | 100.45 s | 21.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 85,054.00 | 10,770.00 | 12.80% | 27.28 s | 3.00 |
+| Direct | Mean | 1/1 | 85,054.00 | 10,770.00 | 12.80% | 27.28 s | 3.00 |
+| Lite | Median | 1/1 | 356,244.00 | 26,279.00 | 7.44% | 86.89 s | 14.00 |
+| Lite | Mean | 1/1 | 356,244.00 | 26,279.00 | 7.44% | 86.89 s | 14.00 |
+| Full | Median | 1/1 | 556,345.00 | 54,337.00 | 9.86% | 100.45 s | 21.00 |
+| Full | Mean | 1/1 | 556,345.00 | 54,337.00 | 9.86% | 100.45 s | 21.00 |
+
+Changes relative to the preceding N=1 bounded-inspect run. That run's Lite trial escalated to Full, so its Lite totals include independent review. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | -169,724 | -63,817 | -35.66 s | -2 |
+| Full | +156,071 | +2,843 | +3.25 s | +8 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 0/1 | 1/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 0 | 3 |
+| Full | 0 | 4 | 1 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-range-precedence-20261205-213340/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The final Lite trial called gate first with --self-check and used explicit ranges without duplicate full-file reads. Its source-reading responses stayed below 6,000 characters. Its pytest command failed three times before passing after further edits. All retries are included in the measured tokens, time, and shell count.
+
+## SWE-bench Lite N=1 · Bounded discovery and compact review · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `858fc0a355509f2f234efd2aceb4a326973dfff67e15133dbbdfd590ad82e28e`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 78,840.00 | 20,378.00 | 26.13% | 33.22 s | 3.00 |
+| Lite | 1 | resolved | 141,625.00 | 11,510.00 | 8.26% | 76.05 s | 10.00 |
+| Full | 1 | resolved | 403,281.00 | 53,741.00 | 13.46% | 125.80 s | 14.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 78,840.00 | 20,378.00 | 26.13% | 33.22 s | 3.00 |
+| Direct | Mean | 1/1 | 78,840.00 | 20,378.00 | 26.13% | 33.22 s | 3.00 |
+| Lite | Median | 1/1 | 141,625.00 | 11,510.00 | 8.26% | 76.05 s | 10.00 |
+| Lite | Mean | 1/1 | 141,625.00 | 11,510.00 | 8.26% | 76.05 s | 10.00 |
+| Full | Median | 1/1 | 403,281.00 | 53,741.00 | 13.46% | 125.80 s | 14.00 |
+| Full | Mean | 1/1 | 403,281.00 | 53,741.00 | 13.46% | 125.80 s | 14.00 |
+
+Changes relative to the preceding N=1 explicit-range-precedence run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | -214,619 | -14,769 | -10.84 s | -4 |
+| Full | -153,064 | -596 | +25.35 s | -7 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 1/1 | 0/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 0 | 4 |
+| Full | 0 | 1 | 1 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-bounded-review-20261206-101037/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery stores the full match list before clipping output, and rejects whitespace-only literal queries. All retries remain included in measured usage.
+
+## SWE-bench Lite N=1 · Lite batching and range shorthand · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `7f7cb98c28921b68d623ce4807337e88324a72e5d034513b865dd68d82fe789e`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 82,674.00 | 13,774.00 | 16.85% | 25.19 s | 3.00 |
+| Lite | 1 | resolved | 184,935.00 | 16,467.00 | 9.02% | 62.02 s | 9.00 |
+| Full | 1 | resolved | 400,529.00 | 58,997.00 | 14.89% | 121.87 s | 11.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 82,674.00 | 13,774.00 | 16.85% | 25.19 s | 3.00 |
+| Direct | Mean | 1/1 | 82,674.00 | 13,774.00 | 16.85% | 25.19 s | 3.00 |
+| Lite | Median | 1/1 | 184,935.00 | 16,467.00 | 9.02% | 62.02 s | 9.00 |
+| Lite | Mean | 1/1 | 184,935.00 | 16,467.00 | 9.02% | 62.02 s | 9.00 |
+| Full | Median | 1/1 | 400,529.00 | 58,997.00 | 14.89% | 121.87 s | 11.00 |
+| Full | Mean | 1/1 | 400,529.00 | 58,997.00 | 14.89% | 121.87 s | 11.00 |
+
+Changes relative to the preceding N=1 bounded-review run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +43,310 | +4,957 | -14.03 s | -1 |
+| Full | -2,752 | +5,256 | -3.93 s | -3 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 1/1 | 0/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 1 | 0 |
+| Full | 0 | 1 | 2 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-lite-batching-20261206-rerun/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery stores the full match list before clipping output, and rejects whitespace-only literal queries. All retries remain included in measured usage.
+
+## SWE-bench Lite N=1 · Bounded first lookup and explicit self-check · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `f9c47ca78d36ed121b1ea2cbf8f5e8a35dd59eb7355388bb9ce84f5a693966d2`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 84,334.00 | 12,713.00 | 15.25% | 26.71 s | 3.00 |
+| Lite | 1 | resolved | 166,658.00 | 23,602.00 | 14.31% | 47.33 s | 7.00 |
+| Full | 1 | resolved | 422,049.00 | 57,984.00 | 13.90% | 112.62 s | 17.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 84,334.00 | 12,713.00 | 15.25% | 26.71 s | 3.00 |
+| Direct | Mean | 1/1 | 84,334.00 | 12,713.00 | 15.25% | 26.71 s | 3.00 |
+| Lite | Median | 1/1 | 166,658.00 | 23,602.00 | 14.31% | 47.33 s | 7.00 |
+| Lite | Mean | 1/1 | 166,658.00 | 23,602.00 | 14.31% | 47.33 s | 7.00 |
+| Full | Median | 1/1 | 422,049.00 | 57,984.00 | 13.90% | 112.62 s | 17.00 |
+| Full | Mean | 1/1 | 422,049.00 | 57,984.00 | 13.90% | 112.62 s | 17.00 |
+
+Changes relative to the preceding N=1 Lite-batching run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | -18,277 | +7,135 | -14.69 s | -2 |
+| Full | +21,520 | -1,013 | -9.25 s | +6 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 1/1 | 1/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 1 | 2 |
+| Full | 0 | 0 | 6 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-intake-20261206-150052/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery stores the full match list before clipping output, and rejects whitespace-only literal queries. All retries remain included in measured usage.
+
+## SWE-bench Lite N=1 · Bounded locate search · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `8c7c5be8cd1cfdc8ac69f0313754115dd7dfb3a43089c9911f8ab9115e191b96`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 108,237.00 | 25,678.00 | 23.98% | 34.61 s | 4.00 |
+| Lite | 1 | resolved | 167,497.00 | 23,747.00 | 14.41% | 68.84 s | 10.00 |
+| Full | 1 | resolved | 350,718.00 | 50,941.00 | 14.70% | 102.38 s | 17.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 108,237.00 | 25,678.00 | 23.98% | 34.61 s | 4.00 |
+| Direct | Mean | 1/1 | 108,237.00 | 25,678.00 | 23.98% | 34.61 s | 4.00 |
+| Lite | Median | 1/1 | 167,497.00 | 23,747.00 | 14.41% | 68.84 s | 10.00 |
+| Lite | Mean | 1/1 | 167,497.00 | 23,747.00 | 14.41% | 68.84 s | 10.00 |
+| Full | Median | 1/1 | 350,718.00 | 50,941.00 | 14.70% | 102.38 s | 17.00 |
+| Full | Mean | 1/1 | 350,718.00 | 50,941.00 | 14.70% | 102.38 s | 17.00 |
+
+Changes relative to the preceding N=1 intake run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +839 | +145 | +21.51 s | +3 |
+| Full | -71,331 | -7,043 | -10.24 s | +0 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 1/1 | 0/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 2 | 0 |
+| Lite | 0 | 0 | 5 |
+| Full | 0 | 1 | 3 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-locate-20261206-150933/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery previously stored the full match list before clipping output, and rejected whitespace-only literal queries. Both were fixed in this snapshot. All retries remain included in measured usage.
+
+## SWE-bench Lite N=1 · Simplified inspect interface · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `4322f8fdeb9dfb1fe54bce7b1c40923b836c1a3bf30df2e4d5b5044a7bbde9d1`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 82,682.00 | 10,328.00 | 12.63% | 27.03 s | 3.00 |
+| Lite | 1 | resolved | 211,490.00 | 26,468.00 | 12.65% | 57.59 s | 10.00 |
+| Full | 1 | resolved | 516,083.00 | 69,333.00 | 13.58% | 132.48 s | 21.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 82,682.00 | 10,328.00 | 12.63% | 27.03 s | 3.00 |
+| Direct | Mean | 1/1 | 82,682.00 | 10,328.00 | 12.63% | 27.03 s | 3.00 |
+| Lite | Median | 1/1 | 211,490.00 | 26,468.00 | 12.65% | 57.59 s | 10.00 |
+| Lite | Mean | 1/1 | 211,490.00 | 26,468.00 | 12.65% | 57.59 s | 10.00 |
+| Full | Median | 1/1 | 516,083.00 | 69,333.00 | 13.58% | 132.48 s | 21.00 |
+| Full | Mean | 1/1 | 516,083.00 | 69,333.00 | 13.58% | 132.48 s | 21.00 |
+
+Changes relative to the preceding N=1 locate run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +43,993 | +2,721 | -11.25 s | +0 |
+| Full | +165,365 | +18,392 | +30.10 s | +4 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 1/1 | 0/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 1 | 0 |
+| Lite | 0 | 0 | 4 |
+| Full | 0 | 0 | 5 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-simple-inspect-20261206-151543/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery previously stored the full match list before clipping output, and rejected whitespace-only literal queries. Both were fixed in this snapshot. All retries remain included in measured usage.
+
+## SWE-bench Lite N=1 · Compact instructions and bounded reads · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `844e93569d41f235e985fa7ef923fbd788653706df4f03b42d6f072ca7a540da`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 89,097.00 | 8,732.00 | 9.93% | 32.92 s | 4.00 |
+| Lite | 1 | resolved | 176,730.00 | 33,825.00 | 19.43% | 64.60 s | 5.00 |
+| Full | 1 | resolved | 386,630.00 | 44,781.00 | 11.71% | 106.79 s | 15.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 89,097.00 | 8,732.00 | 9.93% | 32.92 s | 4.00 |
+| Direct | Mean | 1/1 | 89,097.00 | 8,732.00 | 9.93% | 32.92 s | 4.00 |
+| Lite | Median | 1/1 | 176,730.00 | 33,825.00 | 19.43% | 64.60 s | 5.00 |
+| Lite | Mean | 1/1 | 176,730.00 | 33,825.00 | 19.43% | 64.60 s | 5.00 |
+| Full | Median | 1/1 | 386,630.00 | 44,781.00 | 11.71% | 106.79 s | 15.00 |
+| Full | Mean | 1/1 | 386,630.00 | 44,781.00 | 11.71% | 106.79 s | 15.00 |
+
+Changes relative to the preceding N=1 locate run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +9,233 | +10,078 | -4.24 s | -5 |
+| Full | +35,912 | -6,160 | +4.41 s | -2 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 0/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 0/1 | 0/1 | 1/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 0 | 0 |
+| Lite | 0 | 1 | 0 |
+| Full | 0 | 1 | 0 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-compact-20261206-152731/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery previously stored the full match list before clipping output, and rejected whitespace-only literal queries. Both were fixed in this snapshot. All retries remain included in measured usage.
+
+## SWE-bench Lite N=1 · Scoped discovery with restored read-code 153532 · Direct, Lite, Full · GPT-6 Luna High · 2026-12-06
+
+Ran `sympy__sympy-23117` once per profile at SymPy base `c5cef2499d6eed024b0db5c792d6ec7c53baa470` using Codex CLI 0.173.0 and GPT-6 Luna High. Lite and Full used an uncommitted harness snapshot at HEAD `689c46a394eb38f078a502dcace0c80abcbc07f7` with manifest SHA-256 `f40200ea815d65d4a22d748b46a865f5d8827b56af355fdd2048998f1fc206c4`. Direct had no harness or AGENTS.md. Each trial used a clean container, separate home and temporary directory, and the same raw issue statement. The harness trials also used the same profile workflow instructions as the v1.0 replay. SWE-bench 5.0.2 graded the patches separately. Full token and shell counts include the independent Reviewer. Wall time includes that review. The evaluator received the changes under `sympy/`. Uncached input percentage uses input tokens as the denominator.
+
+| Profile | Trial | Official verdict | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1 | resolved | 103,137.00 | 24,361.00 | 23.87% | 30.84 s | 5.00 |
+| Lite | 1 | resolved | 227,253.00 | 24,081.00 | 10.72% | 68.58 s | 7.00 |
+| Full | 1 | resolved | 416,501.00 | 30,424.00 | 7.40% | 124.91 s | 15.00 |
+
+| Profile | Statistic | Resolved | Total tokens | Uncached input | Uncached input % | Agent wall time | Shell calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | Median | 1/1 | 103,137.00 | 24,361.00 | 23.87% | 30.84 s | 5.00 |
+| Direct | Mean | 1/1 | 103,137.00 | 24,361.00 | 23.87% | 30.84 s | 5.00 |
+| Lite | Median | 1/1 | 227,253.00 | 24,081.00 | 10.72% | 68.58 s | 7.00 |
+| Lite | Mean | 1/1 | 227,253.00 | 24,081.00 | 10.72% | 68.58 s | 7.00 |
+| Full | Median | 1/1 | 416,501.00 | 30,424.00 | 7.40% | 124.91 s | 15.00 |
+| Full | Mean | 1/1 | 416,501.00 | 30,424.00 | 7.40% | 124.91 s | 15.00 |
+
+Changes relative to the preceding N=1 locate run. These single-run differences do not establish a stable saving.
+
+| Profile | Total tokens | Uncached input | Agent wall time | Shell calls |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | +59,756 | +334 | -0.26 s | -3 |
+| Full | +65,783 | -20,517 | +22.53 s | -2 |
+
+| Profile | Passing test outside review | Adapter or skill before gate | Full implement-task body read | Independent approval and closeout | Empty NumPy shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/1 | N/A | N/A | N/A | 0/1 |
+| Lite | 1/1 | 0/1 | 0/1 | N/A | 0/1 |
+| Full | 1/1 | 0/1 | 1/1 | 1/1 | 0/1 |
+
+| Profile | Invalid gate category calls | Read/search calls over 10,000 characters | Successful shell calls using inspect |
+| --- | ---: | ---: | ---: |
+| Direct | 0 | 0 | 0 |
+| Lite | 0 | 0 | 1 |
+| Full | 0 | 2 | 0 |
+
+Full ran its required tests inside the integrated review command. The standalone-test column excludes those checks.
+
+The supplementary shape probe checks `(0, 3)` and `(2, 0, 4)` on the final patches. It is outside the official score, and was chosen after the previous N=3 run's second Full Reviewer found the issue.
+
+Raw traces, patches, snapshot manifest, and grading reports are in `swebench-luna-high-23117-n1-read-code-20261206-153532/` beside the harness checkout.
+
+The Lite-requested trial remained Lite and launched no Reviewer.
+
+The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery previously stored the full match list before clipping output, and rejected whitespace-only literal queries. Both were fixed in this snapshot. All retries remain included in measured usage.

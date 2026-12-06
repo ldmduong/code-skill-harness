@@ -11,6 +11,8 @@ git clone https://github.com/ldmduong/code-skill-harness.git "D:\code-skill-harn
 python "D:\code-skill-harness\scripts\install.py" "D:\pixelgame"
 ```
 
+From inside the target project, the installer defaults to the current directory. To install with a hook, pass the target explicitly (for example, `install.py . --hook`).
+
 Add `--hook` to install the optional Git pre-commit check in the same command. Add `--profile full` to select the Full workflow.
 
 Open the project in Codex, Claude Code, Antigravity, or GitHub Copilot and prompt it directly. Both Lite and Full work this way.
@@ -42,7 +44,9 @@ Lite is the default and handles ordinary work in one pass. Small tasks can use a
 
 Ask for **Full** when you need formal review for a task, or install with `--profile full` to make it the project default.
 
-For manual checks, run `python scripts/harness_cli.py --help` from the harness root. Use `gate --project <slug> --auto-start` with task paths and a category to route work and load tracked context. For Full Git work, `review` verifies the candidate and runs a fresh Codex Reviewer, then `finish` validates the verdict and closes the task. [Full Workflow commands](.agents/skills/implement-task/references/full-workflow.md#automated-git-workflow)
+For manual checks, run `python .skill-harness/scripts/harness_cli.py --help` from an installed project root, or `python scripts/harness_cli.py --help` from the harness checkout. Use `gate --project <slug> --auto-start` with task paths and a category to route work and load tracked context. For Full Git work, `review` verifies the candidate and runs an independent Codex Reviewer. An identical retry reuses the verified result. Run `finish` after approval to validate the verdict and close the task. [Full Workflow commands](.agents/skills/implement-task/references/full-workflow.md#automated-git-workflow)
+
+From an installed project, `python .skill-harness/scripts/harness_cli.py inspect --find handle_request src` lists tracked files in `src` containing that literal. Read with `inspect src/app.py`, or use `inspect --range src/app.py 40 90` for exact lines. Repeat `--range` in the same call for multiple excerpts. Output is capped at 4,000 characters per invocation. Explicit reads also work for untracked source files.
 
 ## Project records
 
@@ -79,3 +83,5 @@ Original Code Skill Harness contributions are licensed under [Apache-2.0](LICENS
 | PR analyzer in `review-code` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | [MIT notice](.agents/skills/review-code/LICENSE.upstream) |
 
 The per-project memory workflow was inspired by [Claude-Mem's search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx).
+
+The supported inspection interface uses two flags, --find and --range. Older inspection options remain accepted for compatibility and are hidden from help.

@@ -1,5 +1,6 @@
 """Prepare and record a fresh, read-only review of a scoped Git candidate."""
 
+from contextlib import contextmanager
 from datetime import date
 from difflib import unified_diff
 from hashlib import sha256
@@ -40,9 +41,28 @@ SCHEMA = object_schema({
 })
 
 
-def prepare_candidate(workspace: Path, revision: str, paths: list[str]) -> tuple[Path, str, list[str]]:
+class ReviewBusy(Exception):
+    pass
+
+
+@contextmanager
+def review_lock(workspace: Path):
     if Path(os.fsdecode(git(workspace, "rev-parse", "--show-toplevel")).strip()).resolve() != workspace:
         raise ValueError("Review --workspace must be the Git checkout root")
+    records = Path(os.fsdecode(git(workspace, "rev-parse", "--absolute-git-dir")).strip()) / "skill-harness-review"
+    records.mkdir(exist_ok=True)
+    lock = records / "review.lock"
+    try:
+        lock.mkdir()
+    except FileExistsError:
+        raise ReviewBusy(lock) from None
+    try:
+        yield records
+    finally:
+        lock.rmdir()
+
+
+def prepare_candidate(workspace: Path, revision: str, paths: list[str]) -> tuple[bytes, str, str, list[str]]:
     base = git(workspace, "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}").decode().strip()
     git(workspace, "diff", "--check", base, "--", *paths)
     entries, diff = [], []
@@ -67,12 +87,16 @@ def prepare_candidate(workspace: Path, revision: str, paths: list[str]) -> tuple
         flags = ("deleted" if after is None else "added" if before is None else "modified")
         diff.append(f"\n### {relative} ({flags}, base mode {mode.decode() or 'absent'})\n")
         try:
-            left, right = ((data or b"").decode("utf-8").splitlines(keepends=True) for data in (before, after))
+            left, right = ((data or b"").decode("utf-8") for data in (before, after))
         except UnicodeDecodeError as error:
             raise ValueError("Use manual review for binary or non-UTF-8 candidates") from error
         if b"\0" in (before or b"") or b"\0" in (after or b""):
             raise ValueError("Use manual review for binary candidates")
-        diff.extend(unified_diff(left, right, fromfile="a/" + relative, tofile="b/" + relative))
+        if "\n" in left and "\r" not in left and "\r\n" in right and "\n" not in right.replace("\r\n", ""):
+            diff.append("Line endings changed from LF to CRLF; diff shown with LF.\n")
+            right = right.replace("\r\n", "\n")
+        diff.extend(unified_diff(left.splitlines(keepends=True), right.splitlines(keepends=True),
+                                 fromfile="a/" + relative, tofile="b/" + relative))
         entry = {"path": relative, "before": {"kind": "absent", "revision": base}, "after": {"kind": "absent"}}
         if before is not None:
             entry["before"].update(kind="file", sha256=sha256(before).hexdigest(), mode=int(mode, 8) & 0o777)
@@ -84,15 +108,16 @@ def prepare_candidate(workspace: Path, revision: str, paths: list[str]) -> tuple
     patch = "".join(diff)
     if any(contains_secret(line) for line in patch.splitlines()):
         raise ValueError("Candidate diff contains a possible sensitive value")
-    records = Path(os.fsdecode(git(workspace, "rev-parse", "--absolute-git-dir")).strip()) / "skill-harness-review"
-    records.mkdir(exist_ok=True)
+    raw = json.dumps({"workspace": str(workspace), "files": entries}, indent=2).encode()
+    return raw, patch, "sha256:" + sha256(raw).hexdigest(), [entry["path"] for entry in entries]
+
+
+def save_candidate(records: Path, raw: bytes, patch: str) -> Path:
     bundle = Path(mkdtemp(prefix="round-", dir=records)).resolve()
     manifest = bundle / "manifest.json"
-    raw = json.dumps({"workspace": str(workspace), "files": entries}, indent=2).encode()
     manifest.write_bytes(raw)
     (bundle / "candidate.diff").write_bytes(patch.encode())
-    snapshot = "sha256:" + sha256(raw).hexdigest()
-    return manifest, snapshot, [entry["path"] for entry in entries]
+    return manifest
 
 
 def request_review(workspace: Path, bundle: Path, prompt: str) -> tuple[dict, Path]:
@@ -112,12 +137,16 @@ def request_review(workspace: Path, bundle: Path, prompt: str) -> tuple[dict, Pa
     ):
         raise ValueError("Use the native Codex executable for review paths with Windows batch metacharacters")
     with trace.open("xb") as output, (trace.parent / "reviewer-stderr.log").open("xb") as errors:
-        try:
-            status = subprocess.run(command, cwd=workspace, input=prompt.encode(),
-                                    stdout=output, stderr=errors, timeout=600).returncode
-        except subprocess.TimeoutExpired as error:
-            raise ValueError(f"Reviewer timed out. Trace: {trace}") from error
-    if status or not verdict.is_file() or not completed_trace(trace):
+        with subprocess.Popen(command, cwd=workspace, stdin=subprocess.PIPE, stdout=output, stderr=errors) as reviewer:
+            try:
+                reviewer.communicate(prompt.encode(), timeout=600)
+            except BaseException as error:
+                reviewer.kill()
+                reviewer.wait()
+                if isinstance(error, subprocess.TimeoutExpired):
+                    raise ValueError(f"Reviewer timed out. Trace: {trace}") from error
+                raise
+    if reviewer.returncode or not verdict.is_file() or not completed_trace(trace):
         raise ValueError(f"Reviewer did not return a completed verdict. Trace: {trace}")
     result = json.loads(verdict.read_bytes())
     if not isinstance(result, dict):
@@ -211,7 +240,8 @@ def record_verdict(project: Path, original: bytes | None, review: str, task: str
     return verdict
 
 
-def check_recorded_review(lines: list[str], task: str, round_number: int, workspace: Path | None = None) -> None:
+def check_recorded_review(lines: list[str], task: str, round_number: int, workspace: Path | None = None,
+                          *, verdict: str = "APPROVED") -> None:
     manifest = Path(field(lines, "Snapshot manifest"))
     trace = Path(field(lines, "Reviewer transcript"))
     expected = field(lines, "Reviewer transcript SHA-256")
@@ -226,10 +256,10 @@ def check_recorded_review(lines: list[str], task: str, round_number: int, worksp
     result = json.loads(output)
     if not isinstance(result, dict) or any(
         result.get(key) != value for key, value in {
-            "task": task, "round": round_number, "candidate": field(lines, "Snapshot ID"), "verdict": "APPROVED",
+            "task": task, "round": round_number, "candidate": field(lines, "Snapshot ID"), "verdict": verdict,
         }.items()
     ):
-        raise ValueError("Saved Reviewer approval does not match the task, round, and candidate")
+        raise ValueError("Saved Reviewer verdict does not match the task, round, and candidate")
     data = json.loads(manifest.read_bytes())
     if not isinstance(data, dict) or not isinstance(data.get("workspace"), str) or not Path(data["workspace"]).is_absolute():
         raise ValueError("The reviewed snapshot has no valid workspace")

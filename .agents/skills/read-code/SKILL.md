@@ -8,10 +8,12 @@ description: Use when asked to explain existing code, trace a behavior or entry 
 ## Find the relevant path
 
 1. Identify the question, target repository, and code snapshot. Follow applicable repository instructions. If the request specifies a commit or review range, read the relevant files at that revision. Distinguish committed code from working tree changes. For a directory without Git metadata, identify the directory you inspected.
-2. Start with a concrete clue, such as an error string, route, command, symbol, test, or changed file. Locate paths with `rg --files` or find exact matches with `rg -n`. Use a small context window such as `rg -n -C 4` to orient yourself, then read the enclosing function or relevant line range. Expand to surrounding definitions, callers, and tests when they determine behavior. Respect the active exploration budget. Skip generated files, dependencies, and fixtures unless they help explain the behavior.
+2. Start from an error string, route, symbol, or test. Use bounded filename discovery, then read the enclosing function and affected callers. In a project without the harness CLI, scope searches to likely source directories and limit the output.
 3. Trace the entry point to the decision, data access, or side effect that answers the question. Check relevant callers, registration, configuration, or tests when they determine which path actually runs. If multiple implementations share a name, confirm which one is wired up before describing its behavior. Stop once the question is answered or the next missing piece of evidence is clear.
 
 For a requested repository or package audit, map the entry points using the project documentation, build and deployment settings, and tests. Trace the paths with the highest impact first, such as authorization, data writes, background jobs, and shared state. Record the paths you examined and the areas left unchecked.
+
+Use `harness_cli.py inspect --find SYMBOL [module]` for tracked-file discovery. Read known files with `inspect src/app.py`, or combine exact excerpts with repeated `--range FILE START END`. Narrow the query when the 4,000-character cap is reached.
 
 ## Report what the evidence supports
 

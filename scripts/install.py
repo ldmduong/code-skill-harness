@@ -20,16 +20,13 @@ END = b"<!-- code-skill-harness:end -->"
 MAP_BEGIN = b"<!-- skill-harness:repo-map:begin -->"
 MAP_END = b"<!-- skill-harness:repo-map:end -->"
 INSTRUCTIONS = {
-    "AGENTS.md": (
-        "For harness tasks, read `.skill-harness/AGENTS.md` from the project root. "
-        "Use this project as the target workspace. Run shared scripts from `.skill-harness/` "
-        "and keep harness records in `.skill-harness/projects/`."
+    "AGENTS.md": (SOURCE / "AGENTS.md").read_text(encoding="utf-8").replace(
+        "python scripts/", "python .skill-harness/scripts/"
     ),
     "CLAUDE.md": "@AGENTS.md",
     ".github/copilot-instructions.md": (
-        "Follow the project rules in the repository-root `AGENTS.md`. When using Code Skill Harness, "
-        "read `.skill-harness/AGENTS.md` and use this project as the target workspace. "
-        "Run shared scripts from `.skill-harness/`."
+        "Follow the repository-root `AGENTS.md`, including its harness intake and gate result. "
+        "Run shared scripts from `.skill-harness/` and load detailed workflow instructions when needed."
     ),
 }
 
@@ -89,6 +86,15 @@ def skill_adapter(skill: Path) -> bytes:
     description = re.search(r"^description:[^\n]*(?:\n[ \t]+[^\n]*)*", frontmatter[1], re.M)
     if not description:
         raise ValueError(f"missing description for skill {slug}")
+    if slug == "implement-task":
+        return (
+            f"---\nname: {slug}\n{description[0]}\n---\n\n"
+            "Follow project-root AGENTS.md and reuse the current gate result. "
+            "If missing, run `python .skill-harness/scripts/harness_cli.py gate <paths> --kind <category>`. "
+            "For untracked Lite, use inline memory, reproduce, edit, then batch tests and diff inspection. "
+            "Report completion in chat. For tracked or Full work, follow the startup checklist. "
+            "Read `.skill-harness/.agents/skills/implement-task/SKILL.md` only for missing details.\n"
+        ).encode()
     return (
         f"---\nname: {slug}\n{description[0]}\n---\n\n"
         f"Read `.skill-harness/.agents/skills/{slug}/SKILL.md` from the project root and follow it. "
@@ -116,7 +122,8 @@ def install(project: Path, profile: str | None = None) -> None:
     for source in payload:
         relative = Path(INSTALL_DIR) / source.relative_to(SOURCE)
         path = destination(project, relative)
-        content = source.read_bytes()
+        content = (INSTRUCTIONS["AGENTS.md"].encode("utf-8") if source == SOURCE / "AGENTS.md"
+                   else source.read_bytes())
         if not path.exists():
             additions[path] = content
         elif path.read_bytes() != content:
@@ -157,8 +164,8 @@ def install(project: Path, profile: str | None = None) -> None:
     for path, (original, updated) in instruction_updates.items():
         replace_record(path, original, updated, preserve_mode=True)
 
-    for path in kept:
-        print(f"Kept existing skill at {path}")
+    if kept:
+        print(f"Preserved {len(kept)} existing skill adapters.")
     print(f"Installed Code Skill Harness in {project}")
     print(f"Created {len(additions)} files and updated {len(instruction_updates)} instruction files.")
 
@@ -218,8 +225,10 @@ def main() -> None:
     parser.add_argument("--hook", action="store_true",
                         help="Install the optional pre-commit hook. Omit the project to add only the hook here.")
     args = parser.parse_args()
-    if args.project is None and (not args.hook or args.profile is not None):
-        parser.error("provide a project directory or use --hook on its own")
+    if args.project is None and not args.hook:
+        args.project = Path.cwd()
+    if args.project is None and args.profile is not None:
+        parser.error("provide a project directory when combining --hook and --profile")
     try:
         project = args.project.resolve() if args.project is not None else None
         if project is not None and not project.is_dir():

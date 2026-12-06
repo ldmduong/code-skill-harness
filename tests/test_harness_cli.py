@@ -124,6 +124,131 @@ class ReviewPreflightTests(unittest.TestCase):
         self.assertIn("baseline path exists in the supplied revision", blocked.stderr)
 
 
+class SourceInspectionTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.workspace = Path(temporary.name).resolve()
+        script = Path(__file__).resolve().parents[1] / "scripts/harness_cli.py"
+        self.command = [sys.executable, "-B", script, "inspect", "--workspace", str(self.workspace)]
+
+    def test_find_caps_discovery_and_preserves_git_errors(self):
+        def find(*args):
+            return subprocess.run([*self.command, "--find", *args], capture_output=True, text=True)
+
+        self.assertNotEqual(find("target").returncode, 0)
+        subprocess.run(["git", "init", "--quiet", "--template="], cwd=self.workspace, check=True)
+        folder = self.workspace / "module"
+        folder.mkdir()
+        for index in range(112):
+            (folder / (str(index) + "x" * 82)).write_text("literal[*]needle", encoding="utf-8")
+        subprocess.run(["git", "add", "--", "module"], cwd=self.workspace, check=True)
+        (self.workspace / "untracked").write_text("untracked-only", encoding="utf-8")
+        untracked = find("untracked-only")
+        self.assertEqual(untracked.returncode, 0)
+        self.assertIn("No matching tracked files", untracked.stdout)
+        for query in ("literal[*]needle\nabsent", "literal[*]needle\r\n"):
+            rejected = find(query)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("single-line", rejected.stderr)
+            self.assertEqual(rejected.stdout, "")
+        result = find("literal[*]needle", "module")
+        self.assertEqual(result.returncode, 0)
+        self.assertLessEqual(len(result.stdout), 4000)
+        self.assertIn("[Output truncated.", result.stdout)
+        self.assertIn("module/", result.stdout)
+        single = next(folder.iterdir()).relative_to(self.workspace).as_posix()
+        self.assertEqual(find("literal[*]needle", single).stdout.strip(), single)
+        located = subprocess.run([*self.command, "--locate", "literal[*]needle", "module"],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertLessEqual(len(located), 2000)
+        self.assertIn(":1:literal[*]needle", located)
+        self.assertIn("[Output truncated.", located)
+        (self.workspace / single).write_text("a    b", encoding="utf-8")
+        self.assertEqual(find("    ", single).stdout.strip(), single)
+        self.assertIn("No matching tracked files", find("missing").stdout)
+        self.assertNotEqual(find("needle", "../outside").returncode, 0)
+
+    def test_literal_matches_have_numbered_context_and_respect_ranges(self):
+        help_text = subprocess.run([*self.command, "--help"], capture_output=True, text=True, check=True).stdout
+        self.assertIn("--find", help_text)
+        self.assertIn("--range", help_text)
+        for legacy in ("--locate", "--pattern", "--start", "--end", "--workspace"):
+            self.assertNotIn(legacy, help_text)
+        (self.workspace / "source.py").write_text(
+            "before\none\ndef target():\n    return 1\nafter\nlast\n", encoding="utf-8",
+        )
+        result = subprocess.run([*self.command, "source.py", "--pattern", "target()"],
+                                capture_output=True, text=True, check=True)
+        self.assertIn("source.py:3: def target():", result.stdout)
+        self.assertIn("source.py:5: after", result.stdout)
+        self.assertNotIn("last", result.stdout)
+        bounded = subprocess.run([*self.command, "source.py", "--start", "3", "--end", "4"],
+                                 capture_output=True, text=True, check=True)
+        self.assertEqual(bounded.stdout.splitlines(), ["source.py:3: def target():", "source.py:4:     return 1"])
+        missing = subprocess.run([*self.command, "source.py", "--pattern", "absent"],
+                                 capture_output=True, text=True, check=True)
+        self.assertIn("No matching lines", missing.stdout)
+
+    def test_shared_budget_caps_unicode_and_single_long_lines(self):
+        (self.workspace / "first.py").write_text("repeat = 'é'\n" * 2000, encoding="utf-8")
+        (self.workspace / "second.py").write_text("x" * 30000, encoding="utf-8")
+        for files in (("first.py", "second.py"), ("second.py",)):
+            with self.subTest(files=files):
+                result = subprocess.run([*self.command, *files], capture_output=True, text=True, check=True)
+                self.assertLessEqual(len(result.stdout), 4000)
+                self.assertIn("[Output truncated.", result.stdout)
+
+    def test_file_specific_ranges_share_one_output_budget(self):
+        (self.workspace / "first.py").write_text("a\nb\nc\nd\n", encoding="utf-8")
+        (self.workspace / "second.py").write_text("x\ny\nz\n", encoding="utf-8")
+        command = [*self.command, "--range", "first.py", "2", "3",
+                   "--range", "second.py", "1", "2"]
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.splitlines(), ["first.py:2: b", "first.py:3: c",
+                                                     "second.py:1: x", "second.py:2: y"])
+        mixed = subprocess.run([*self.command, "first.py", "second.py", "--range", "first.py", "2", "3",
+                                "--range", "second.py", "1", "2"],
+                               capture_output=True, text=True, check=True)
+        self.assertEqual(mixed.stdout, result.stdout)
+        shorthand = subprocess.run([*self.command, "first.py", "--range", "2", "3",
+                                    "--range", "second.py", "1", "2"],
+                                   capture_output=True, text=True, check=True)
+        self.assertEqual(shorthand.stdout, result.stdout)
+        for name in ("first.py", "second.py"):
+            (self.workspace / name).write_text("long_line = 'abcdef'\n" * 1000, encoding="utf-8")
+        capped = subprocess.run([*self.command, "--range", "first.py", "1", "45",
+                                 "--range", "second.py", "1", "300"],
+                                capture_output=True, text=True, check=True)
+        self.assertLessEqual(len(capped.stdout), 4000)
+        self.assertIn("second.py:1:", capped.stdout)
+        self.assertIn("[Output truncated.", capped.stdout)
+
+    def test_rejects_unsafe_paths_and_invalid_ranges(self):
+        (self.workspace / "source.py").write_text("value = 1\n", encoding="utf-8")
+        (self.workspace / ".env").write_text("PRIVATE=value\n", encoding="utf-8")
+        (self.workspace / "binary.py").write_bytes(b"a\0b")
+        for flags in (("../source.py",), (str(self.workspace / "source.py"),), (".env",),
+                      ("binary.py",), ("source.py", "--start", "0"),
+                      ("source.py", "--start", "4", "--end", "2"),
+                      ("source.py", "--pattern", ""), (),
+                      ("--range", "source.py", "x", "3"),
+                      ("--range", "source.py", "3", "2"),
+                      ("--range", "../source.py", "1", "2")):
+            with self.subTest(flags=flags):
+                result = subprocess.run([*self.command, *flags], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+        link = self.workspace / "linked.py"
+        try:
+            link.symlink_to(self.workspace / "source.py")
+        except OSError:
+            return
+        result = subprocess.run([*self.command, "linked.py"], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+
 class ReviewGateTests(unittest.TestCase):
     def test_auto_start_returns_context_only_when_tracked(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
@@ -143,24 +268,84 @@ class ReviewGateTests(unittest.TestCase):
             self.assertEqual(Path(data["startup"]["handoff_path"]), project / "handoff.md")
             self.assertEqual(data["startup"]["handoff"]["Next"], "Run focused checks.")
             self.assertEqual(data["memory_context"], "")
+            full = subprocess.run([*command, "--task", "TASK-1", "--require-review"],
+                                  capture_output=True, text=True, check=True)
+            startup = json.loads(full.stdout)["startup"]
+            self.assertIn("Use review for final required checks", startup["checklist"][0])
+            instructions = startup["checklist"][1]
+            self.assertIn(str(root / "scripts/harness_cli.py"), instructions)
+            self.assertIn("--project example --task TASK-1", instructions)
+            self.assertIn("finish example", instructions)
+            self.assertIn("Poll a running command", instructions)
+            self.assertLess(len(full.stdout), 2000)
 
-    def test_bug_is_an_alias_for_logic(self):
+    def test_bug_aliases_preserve_logic_review_requirements(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "review_gate.py"
         for flags, expected in (
-            ([], "review"),
+            (["--require-review"], "review"),
             (["--self-check"], "lightweight"),
             (["--self-check", "--kind", "schema"], "review"),
         ):
             with self.subTest(flags=flags):
                 outcomes = []
-                for kind in ("bug", "logic"):
+                for kind in ("logic", "bug", "bugfix", "bug/logic"):
                     result = subprocess.run(
                         [sys.executable, "-B", script, "--profile", "lite", "--kind", kind, "src/app.py", *flags],
                         capture_output=True, text=True, check=True,
                     )
                     outcomes.append(json.loads(result.stdout))
-                self.assertEqual(outcomes[0], outcomes[1])
+                for outcome in outcomes[1:]:
+                    self.assertEqual(outcomes[0], outcome)
                 self.assertEqual(outcomes[0]["decision"], expected)
+
+    def test_missing_self_check_requests_evidence_without_loading_records(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/harness_cli.py"
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            project = root / "projects/example"
+            project.mkdir(parents=True)
+            (project / "memory.md").write_bytes(b"\xff")
+            command = [sys.executable, "-B", script, f"--runtime-root={root}", "gate", "src/app.py",
+                       "--profile", "lite", "--project", "example", "--kind", "bug", "--auto-start"]
+            pending = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(pending.returncode, 2, pending.stderr)
+            result = json.loads(pending.stdout)
+            self.assertEqual(result["decision"], "needs_self_check")
+            self.assertFalse(result["track_records"])
+            self.assertFalse(result["memory_checked"])
+            self.assertNotIn("startup", result)
+            (project / "memory.md").unlink()
+            checked = subprocess.run([*command, "--self-check"], capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(checked.stdout)["decision"], "lightweight")
+            required = subprocess.run([*command, "--require-review"], capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(required.stdout)["decision"], "review")
+
+    def test_missing_kind_requests_classification_before_reading_records(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            project = root / "projects/example"
+            project.mkdir(parents=True)
+            memory = project / "memory.md"
+            memory.write_bytes(b"\xff")
+            gate = [sys.executable, "-B", script, f"--runtime-root={root}", "gate"]
+            result = subprocess.run(
+                [*gate, "src/app.py", "--project", "example", "--auto-start", "--self-check"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            data = json.loads(result.stdout)
+            self.assertEqual(data["decision"], "needs_kind")
+            self.assertFalse(data["memory_checked"])
+            self.assertFalse(data["track_records"])
+            self.assertNotIn("startup", data)
+            self.assertEqual(list(project.iterdir()), [memory])
+            for paths, flags in (([], []), (["src/app.py"], ["--require-review"]),
+                                 (["src/app.py"], ["--profile", "full"]),
+                                 ([f"src/{index}.py" for index in range(6)], [])):
+                with self.subTest(paths=paths, flags=flags):
+                    formal = subprocess.run([*gate, *paths, *flags], capture_output=True, text=True, check=True)
+                    self.assertEqual(json.loads(formal.stdout)["decision"], "review")
 
     def test_first_memory_lookup_falls_back_to_entry_scope(self):
         with TemporaryDirectory() as directory:
@@ -221,7 +406,7 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_gate_reports_tracking_and_memory_status_without_project(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"
-        for count, tracking in ((2, False), (4, True)):
+        for count, tracking, limit in ((2, False, 3), (3, False, 3), (4, True, 5), (5, True, 5)):
             with self.subTest(count=count):
                 paths = [f"docs/page{index}.md" for index in range(count)]
                 result = subprocess.run(
@@ -231,7 +416,7 @@ class ReviewGateTests(unittest.TestCase):
                 gate = json.loads(result.stdout)
                 self.assertEqual(gate["decision"], "lightweight")
                 self.assertEqual(gate["workflow"], "lite")
-                self.assertEqual(gate["reuse_policy"], "VALID_DO_NOT_RERUN_UNLESS_FILES_GT_3_OR_NEW_MODULE")
+                self.assertEqual(gate["reuse_policy"], f"VALID_DO_NOT_RERUN_UNLESS_FILES_GT_{limit}_OR_NEW_MODULE")
                 self.assertIs(gate["track_records"], tracking)
                 self.assertFalse(gate["memory_checked"])
                 self.assertEqual(gate["memory_context"], "")
@@ -430,15 +615,15 @@ class FullCloseoutTests(unittest.TestCase):
             workspace = root / "workspace"
             workspace.mkdir()
             for arguments in (("init", "--template="), ("config", "user.name", "Test"),
-                              ("config", "user.email", "test@example.org")):
+                              ("config", "user.email", "test@example.org"), ("config", "core.autocrlf", "true")):
                 subprocess.run(["git", "-C", workspace, *arguments], check=True, capture_output=True)
             app = workspace / "app.py"
             app.write_bytes(b"value = 1\n")
             subprocess.run(["git", "-C", workspace, "add", "app.py"], check=True, capture_output=True)
             subprocess.run(["git", "-C", workspace, "commit", "-m", "Base"], check=True, capture_output=True)
-            app.write_bytes(b"value = 2\n")
+            app.write_bytes(b"value = 2\r\n")
             (workspace / "test_app.py").write_bytes(b"from app import value\nassert value == 2\n")
-            skill = root / ".agents/skills/review-code/SKILL.md"
+            skill = root / ".agents/skills/review-code/assets/review-checklist.md"
             skill.parent.mkdir(parents=True)
             skill.write_text("# Test review instructions\n", encoding="utf-8")
             cli = [sys.executable, "-B", Path(__file__).resolve().parents[1] / "scripts/harness_cli.py",
@@ -455,8 +640,18 @@ class FullCloseoutTests(unittest.TestCase):
             def reviewer_stub(target, bundle, prompt):
                 self.assertEqual(target, workspace)
                 self.assertIn("# Test review instructions", prompt)
+                self.assertIn("Line endings changed from LF to CRLF", prompt)
                 self.assertIn("+value = 2", prompt)
                 self.assertIn("+assert value == 2", prompt)
+                duplicate = subprocess.run(
+                    [*cli, *review_args, "--check", "test", 'python -c "raise SystemExit(1)"'],
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(duplicate.returncode, 1)
+                busy = json.loads(duplicate.stdout)
+                self.assertEqual(busy["status"], "review_locked")
+                self.assertIn("Poll the original", busy["next"])
+                self.assertFalse(duplicate.stderr)
                 trace = bundle / "records/reviewer-trace.jsonl"
                 trace.parent.mkdir()
                 trace.write_text('{"type":"turn.completed"}\n', encoding="utf-8")
@@ -475,8 +670,20 @@ class FullCloseoutTests(unittest.TestCase):
             self.assertIn(b"State: in_review", handoff.read_bytes())
             finish = [*cli, "finish", "example"]
             trace = Path(result["transcript"])
+            retry = [*cli, *review_args, "--check", "test", "python test_app.py"]
+            bundles = list(trace.parents[2].glob("round-*"))
+            replay = subprocess.run(retry, capture_output=True, text=True, check=True, timeout=10)
+            self.assertEqual(json.loads(replay.stdout), result)
+            self.assertEqual(list(trace.parents[2].glob("round-*")), bundles)
+            different = subprocess.run([*retry, "--check", "test", 'python -c "raise SystemExit(1)"'],
+                                       capture_output=True, text=True, timeout=10)
+            self.assertEqual(different.returncode, 1)
+            self.assertEqual(json.loads(different.stdout)["status"], "checks_failed")
             previous = trace.read_bytes()
             trace.unlink()
+            replay = subprocess.run(retry, capture_output=True, text=True, timeout=10)
+            self.assertEqual(replay.returncode, 1)
+            self.assertIn("Reviewer transcript", replay.stderr)
             blocked = subprocess.run(finish, capture_output=True, text=True)
             self.assertEqual(blocked.returncode, 1)
             self.assertIn("Reviewer transcript", blocked.stderr)
@@ -486,10 +693,12 @@ class FullCloseoutTests(unittest.TestCase):
             blocked = subprocess.run(finish, capture_output=True, text=True)
             self.assertEqual(blocked.returncode, 1)
             self.assertIn("Snapshot state changed", blocked.stderr)
-            app.write_bytes(b"value = 2\n")
+            app.write_bytes(b"value = 2\r\n")
 
             subprocess.run(finish, capture_output=True, text=True, check=True)
             self.assertIn(b"State: done", handoff.read_bytes())
+            replay = subprocess.run(retry, capture_output=True, text=True, check=True, timeout=10)
+            self.assertEqual(json.loads(replay.stdout), result)
 
     def test_full_requires_current_approval_and_allows_pause(self):
         script = Path(__file__).resolve().parents[1] / "scripts" / "harness_cli.py"

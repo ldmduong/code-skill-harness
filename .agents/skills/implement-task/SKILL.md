@@ -1,38 +1,26 @@
 ---
 name: implement-task
-description: Use when asked to implement a project task, pick the next task, resume work, or address recorded review findings.
+description: Use after the implementation gate selects tracked or Full work, or when resuming an unfinished tracked task.
 ---
 
 # Implement a Task
 
-Handle one task under the [one-session rule](../../../AGENTS.md#workflow-and-records). Confirm the target and acceptance criteria from the plan or request.
+Follow the gate's startup checklist. Confirm target and acceptance criteria from the request or linked plan.
 
-## 1. Intake and context
+## Intake
 
-### Review gate
+- Reuse the current gate. If absent, follow Implementation intake in the harness AGENTS.md. Read [gate options](references/review-gate.md) only for unresolved routing questions.
+- Reuse inline memory and handoff. Read missing headings or changed source ranges. Keep each intake output below 10,000 characters combined. Form a hypothesis within three searches or reads, then reproduce the bug with the existing test runner.
+- Escalate uncertain core coverage with `--require-review`. On `blocked`, [save the decision needed](references/project-records.md#session-handoff). Honor the two-round review limit.
 
-- Follow [implementation intake](../../../AGENTS.md#implementation-intake) to decide when a gate result still applies. If missing, run `python scripts/harness_cli.py gate <paths> --kind <category>` from the harness root before editing. Use target-relative paths and repeat `--kind` for each category.
-- Use the [gate options](references/review-gate.md) for project memory and resume. Use `--self-check` for low-risk logic or API work with planned checks at intake and passing checks at close. Pass `--require-review` and add focused regression checks if coverage of affected core behavior or critical failures is uncertain.
-- Follow the result. Use Lite for `lightweight` and Full for `review`. On `blocked`, stop and [record the decision needed](references/project-records.md#session-handoff). Honor pending review rounds.
-- Use the [context pack](references/project-records.md#start-with-a-context-pack) when tracked work needs saved context you have not loaded. If you already read the handoff and relevant memory, reuse them and skip `start`. Keep memory read-only during ordinary work. Read only missing headings or ranges and refresh changed code ranges.
+## Lite
 
-## 2. Lite workflow
+- Edit and batch final tests with diff inspection. Audit one valid case and a relevant edge case. Reuse passing checks for unchanged code.
+- For `track_records: false`, report completion in chat. For tracked work, use the [record guide](references/project-records.md) to save resumable state and finish. Rerun the gate only when the scope band, module, or risk changes.
 
-Use Lite by default for low-risk work within five ordinary files and one session.
+## Full
 
-### Exploration budget
-
-- Reuse intake search results. Use `rg` for missing paths or symbols.
-- Limit initial reads and searches to three calls. State a concrete hypothesis, then run a focused reproduction before fixing a bug or check the acceptance criterion for other work. Record any blocker and missing evidence before further exploration.
-- Reproduce with the existing test runner and fixtures when available. Use a focused test label and widen to the affected suites for final verification.
-
-### Implementation and closeout
-
-- Batch remaining required checks and final diff inspection in one shell call. Reuse passing checks already run against the final changes. Apply the [gate recheck rule](references/review-gate.md#scope-changes) to scope changes. Group any needed gate recheck with verification where practical.
-- With `track_records: false`, reuse inline `memory_context` through closeout. Once the criteria and checks pass, report completion in the final reply. Skip separate status or confirmation calls, record initialization, `start`, record edits, and `finish`.
-- With tracking, follow the [handoff update rules](references/project-records.md#session-handoff) at useful resumption points. Append [tracked closeout](references/project-records.md#verify-project-records) to the final verification call when practical.
-
-## 3. Full workflow and pause
-
-- Use [Full Workflow](references/full-workflow.md) when the gate or user requires it, or for substantial design, auth, database schema, infrastructure, or concurrency changes. Pass `--profile full` when requesting Full at intake or running record commands after escalation. Carry forward test evidence and use the [review contract](references/review-contract.md) to prepare the candidate.
-- Follow the [handoff steps](references/project-records.md#session-handoff) when asked to pause or when context is low and the client lacks auto-compaction. Resume an otherwise Lite task in Lite.
+- For scoped Git text changes, use the startup `review` command. It runs required checks, snapshots the candidate, launches the independent Reviewer, and writes the review record. Include all task paths and the trusted starting revision. Poll a running review until completion.
+- On `CHANGES_REQUESTED`, verify findings and fix within the two-round limit. After `APPROVED`, run `finish`. Reuse approval only while the candidate and checks match.
+- Read [automated Git workflow](references/full-workflow.md#automated-git-workflow) for missing command details. Use the [manual review contract](references/review-contract.md) for non-Git, binary, or unsupported candidates.
+- Save a [handoff](references/project-records.md#session-handoff) when pausing, blocked, or nearing context exhaustion. Use `--profile full` for record commands after escalation from Lite.
