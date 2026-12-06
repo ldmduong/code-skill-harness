@@ -1558,3 +1558,45 @@ Raw traces, patches, snapshot manifest, and grading reports are in `swebench-lun
 The Lite-requested trial remained Lite and launched no Reviewer.
 
 The harness snapshot includes bounded tracked-file discovery, compact Reviewer instructions, and structured reporting of concurrent review locks. At capture time the harness's own task had two unresolved review findings: discovery previously stored the full match list before clipping output, and rejected whitespace-only literal queries. Both were fixed in this snapshot. All retries remain included in measured usage.
+
+## Rebuilt environment N=1 · sympy__sympy-23117 · GPT-6 Luna High
+
+Parent sessions used Codex CLI 0.173.0, gpt-6-luna high, isolated containers and the same issue statement. Environment rebuilt with Python 3.11 and newly installed dependencies. These numbers are exploratory and cannot be compared directly to the previous environment.
+
+| Profile | Official | Total tokens | Uncached input | Uncached % | Seconds | Shell calls |
+|---|---|---:|---:|---:|---:|---:|
+| direct | resolved | 650,692 | 54,454 | 8.41% | 93.67 | 15 |
+| lite | resolved | 439,458 | 28,763 | 6.60% | 96.88 | 12 |
+| full | resolved | 475,443 | 61,983 | 13.18% | 137.80 | 17 |
+
+Full includes Reviewer usage. Its source-reading shell calls were blocked by bwrap namespace permissions. Parent model/effort is explicit; the nested Reviewer model was not independently pinned or verified. Treat Full as a limited review.
+
+Historical benchmark files and project records were present in the copied harness source. No audited exclusion was applied in this rebuild. This is an exploratory run with possible exposure, not a clean evidence replacement for previous isolated trials.
+
+Direct/Lite official evaluators produced resolved reports but initially failed container cleanup because the grading container lacked docker CLI. The CLI was installed before Full grading. Agent wall time excludes grading. No supplementary zero-shape probe was run. Artifacts: ../benchmark-rebuild/.
+
+## Clean N=3 rebuilt environment · sympy__sympy-23117 · GPT-6 Luna High
+
+Codex CLI 0.173.0, Python 3.11 rebuilt image. Fresh containers and private /tmp per trial; benchmark history and project records excluded from the harness snapshot. Parent and nested Codex wrapper select gpt-6-luna/high. SWE-bench 5.0.2 official grades. Full includes nested Reviewer tokens and calls. Wall time excludes grading. Container namespace capability added to permit the read-only Reviewer sandbox. Same issue text across trials, with profile-specific workflow instructions.
+
+| Profile | Trial | Resolved | Total tokens | Uncached input | Uncached % | Seconds | Shell calls |
+|---|---|---:|---:|---:|---:|---:|---:|
+| direct | 1 | 1 | 383,504 | 42,072 | 11.04 | 76.47 | 12 |
+| lite | 1 | 1 | 330,974 | 27,061 | 8.28 | 108.31 | 14 |
+| full | 1 | 1 | 624,734 | 84,998 | 13.77 | 168.23 | 16 |
+| direct | 2 | 1 | 252,743 | 16,318 | 6.51 | 56.78 | 8 |
+| lite | 2 | 1 | 314,798 | 28,062 | 9.03 | 103.22 | 12 |
+| full | 2 | 1 | 758,792 | 76,803 | 10.23 | 179.69 | 20 |
+| direct | 3 | 1 | 525,842 | 36,995 | 7.07 | 85.17 | 15 |
+| lite | 3 | 1 | 377,115 | 28,895 | 7.74 | 100.09 | 11 |
+| full | 3 | 1 | 533,857 | 48,693 | 9.23 | 157.03 | 15 |
+| direct | median | 3/3 | 383,504 | 36,995 | 7.07 | 76.47 | 12.0 |
+| direct | mean | 3/3 | 387,363 | 31,795 | 8.21 | 72.81 | 11.7 |
+| lite | median | 3/3 | 330,974 | 28,062 | 8.28 | 103.22 | 12.0 |
+| lite | mean | 3/3 | 340,962 | 28,006 | 8.35 | 103.88 | 12.3 |
+| full | median | 3/3 | 624,734 | 76,803 | 10.23 | 168.23 | 16.0 |
+| full | mean | 3/3 | 639,128 | 70,165 | 11.08 | 168.32 | 17.0 |
+
+Lite/Direct mean total token ratio: 0.880. Reviewer shell failures: 0.
+
+N=3 on one issue only. No supplementary zero-shape check performed. Rebuilt dependencies differ from older runs. Raw traces, patches and official reports: ../swebench-n3-clean-20261206-211539/

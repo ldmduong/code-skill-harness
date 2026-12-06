@@ -4,11 +4,11 @@ Follow the target repo's conventions and acceptance criteria. Preserve callers, 
 
 ## Implementation intake
 
-For unknown paths use `python scripts/harness_cli.py inspect --find handle_request src` with the actual symbol and module. Use bounded excerpts of source and tests together. Avoid broad regex alternatives. For a tested local bug run `python scripts/harness_cli.py gate <paths> --kind bug --self-check` before editing or loading skills. Use --require-review for uncertain core coverage. Add --project and --auto-start for tracked work, --resume for a continuation. Follow the JSON. Recheck at 4 or 6 files, a new module, or changed risk.
+If the traceback gives a location, read it directly. Otherwise locate the exact symbol and line with `python scripts/harness_cli.py inspect --locate handle_request src` using the actual symbol and module. Batch the gate with bounded excerpts of source and tests in one shell call. For a tested local bug run `python scripts/harness_cli.py gate <paths> --kind bug --self-check` before editing or loading skills. Use --require-review for uncertain core coverage. Add --project and --auto-start for tracked work, --resume for a continuation. Follow the JSON. Recheck at 4 or 6 files, a new module, or changed risk.
 
 ## Workflow and records
 
-Reproduce before editing. Batch targeted tests and final diff. Check normal input and interacting boundaries (empty dimensions, missing values, partial writes as applicable). Derive expectations from callers. Report untracked Lite in chat. Full requires independent review and finish. Save unfinished work in handoff and verified reusable facts in memory. Reproduce a new issue before reusing prior conclusions.
+Reproduce before editing. Run targeted tests and final diff together. Expand the search only if evidence leaves a specific question open. Check normal input and interacting boundaries (empty dimensions, missing values, partial writes as applicable). Derive expectations from callers. Report untracked Lite in chat. Full requires independent review and finish. Save unfinished work in handoff and verified reusable facts in memory. Reproduce a new issue before reusing prior conclusions.
 
 ## Skill routing
 
