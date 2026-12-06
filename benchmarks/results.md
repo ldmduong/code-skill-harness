@@ -1600,3 +1600,55 @@ Codex CLI 0.173.0, Python 3.11 rebuilt image. Fresh containers and private /tmp 
 Lite/Direct mean total token ratio: 0.880. Reviewer shell failures: 0.
 
 N=3 on one issue only. No supplementary zero-shape check performed. Rebuilt dependencies differ from older runs. Raw traces, patches and official reports: ../swebench-n3-clean-20261206-211539/
+
+## Clean N=3 rebuilt environment · django__django-13158 · GPT-6 Luna High
+
+Codex CLI 0.173.0, Python 3.11 rebuilt image. Fresh containers and private /tmp per trial; benchmark history and project records excluded from the harness snapshot. Parent and nested Codex wrapper select gpt-6-luna/high. SWE-bench 5.0.2 official grades. Full includes nested Reviewer tokens and calls. Wall time excludes grading. Container namespace capability added to permit the read-only Reviewer sandbox. Same issue text across trials, with profile-specific workflow instructions.
+
+| Profile | Trial | Resolved | Total tokens | Uncached input | Uncached % | Seconds | Shell calls |
+|---|---|---:|---:|---:|---:|---:|---:|
+| direct | 1 | 1 | 709,678 | 45,972 | 6.52 | 131.49 | 20 |
+| lite | 1 | 1 | 519,111 | 28,535 | 5.55 | 128.66 | 17 |
+| full | 1 | 1 | 1,606,881 | 63,611 | 3.98 | 265.97 | 32 |
+| direct | 2 | 1 | 721,798 | 51,081 | 7.12 | 111.81 | 21 |
+| lite | 2 | 1 | 440,542 | 27,416 | 6.28 | 100.67 | 14 |
+| full | 2 | 1 | 1,233,549 | 112,411 | 9.19 | 262.73 | 28 |
+| direct | 3 | 1 | 672,824 | 40,784 | 6.10 | 111.20 | 17 |
+| lite | 3 | 1 | 714,472 | 46,968 | 6.63 | 146.86 | 20 |
+| full | 3 | 1 | 1,014,132 | 55,699 | 5.54 | 211.03 | 28 |
+| direct | median | 3/3 | 709,678 | 45,972 | 6.52 | 111.81 | 20.0 |
+| direct | mean | 3/3 | 701,433 | 45,946 | 6.58 | 118.17 | 19.3 |
+| lite | median | 3/3 | 519,111 | 28,535 | 6.28 | 128.66 | 17.0 |
+| lite | mean | 3/3 | 558,042 | 34,306 | 6.15 | 125.40 | 17.0 |
+| full | median | 3/3 | 1,233,549 | 63,611 | 5.54 | 262.73 | 28.0 |
+| full | mean | 3/3 | 1,284,854 | 77,240 | 6.24 | 246.58 | 29.3 |
+
+Lite/Direct mean total token ratio: 0.796. Reviewer shell failures: 0.
+
+N=3 on this Django issue. Some first-trial wall times were recovered from log file timestamps after a Windows UTF-8 decoding error; tokens and patches came from original traces. No agent trial was rerun to select a better patch. Rebuilt dependencies differ from older runs. Raw traces, patches and official reports: ../django__django-13158/
+
+## Clean N=3 rebuilt environment · django__django-16910 · GPT-6 Luna High
+
+Codex CLI 0.173.0, Python 3.11 rebuilt image. Fresh containers and private /tmp per trial; benchmark history and project records excluded from the harness snapshot. Parent and nested Codex wrapper select gpt-6-luna/high. SWE-bench 5.0.2 official grades. Full includes nested Reviewer tokens and calls. Wall time excludes grading. Container namespace capability added to permit the read-only Reviewer sandbox. Same issue text across trials, with profile-specific workflow instructions.
+
+| Profile | Trial | Resolved | Total tokens | Uncached input | Uncached % | Seconds | Shell calls |
+|---|---|---:|---:|---:|---:|---:|---:|
+| direct | 1 | 0 | 994,909 | 70,078 | 7.08 | 159.00 | 16 |
+| lite | 1 | 0 | 1,049,401 | 76,599 | 7.37 | 228.62 | 25 |
+| full | 1 | 0 | 2,824,358 | 187,434 | 6.68 | 435.19 | 55 |
+| direct | 2 | 0 | 1,146,786 | 44,976 | 3.95 | 240.95 | 22 |
+| lite | 2 | 1 | 618,016 | 37,825 | 6.18 | 144.81 | 16 |
+| full | 2 | 0 | 2,093,546 | 148,913 | 7.17 | 376.23 | 32 |
+| direct | 3 | 0 | 1,279,941 | 79,625 | 6.27 | 245.53 | 22 |
+| lite | 3 | 0 | 1,467,502 | 50,379 | 3.46 | 276.69 | 29 |
+| full | 3 | 0 | 1,221,511 | 120,733 | 9.97 | 247.50 | 27 |
+| direct | median | 0/3 | 1,146,786 | 70,078 | 6.27 | 240.95 | 22.0 |
+| direct | mean | 0/3 | 1,140,545 | 64,893 | 5.77 | 215.16 | 20.0 |
+| lite | median | 1/3 | 1,049,401 | 50,379 | 6.18 | 228.62 | 25.0 |
+| lite | mean | 1/3 | 1,044,973 | 54,934 | 5.67 | 216.71 | 23.3 |
+| full | median | 0/3 | 2,093,546 | 148,913 | 7.17 | 376.23 | 32.0 |
+| full | mean | 0/3 | 2,046,472 | 152,360 | 7.94 | 352.98 | 38.0 |
+
+Lite/Direct mean total token ratio: 0.916. Reviewer shell failures: 0.
+
+N=3 on this Django issue. Some first-trial wall times were recovered from log file timestamps after a Windows UTF-8 decoding error; tokens and patches came from original traces. No agent trial was rerun to select a better patch. Rebuilt dependencies differ from older runs. Raw traces, patches and official reports: ../django__django-16910/

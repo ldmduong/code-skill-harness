@@ -13,7 +13,7 @@ from init_project import HARNESS_ROOT, INSTALL_DIR, PROFILES, project_directory,
 
 
 MAX_ROUNDS = 2
-MAX_LITE_FILES = 5
+MAX_LITE_FILES = 8
 TRACKING_FILES = 4
 REQUIRED_KINDS = ("data", "schema", "architecture", "security", "infra", "concurrency")
 SELF_CHECK_KINDS = ("logic", "api")

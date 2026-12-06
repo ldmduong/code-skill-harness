@@ -4,7 +4,7 @@ Follow the target repo's conventions and acceptance criteria. Preserve callers, 
 
 ## Implementation intake
 
-If the traceback gives a location, read it directly. Otherwise locate the exact symbol and line with `python scripts/harness_cli.py inspect --locate handle_request src` using the actual symbol and module. Batch the gate with bounded excerpts of source and tests in one shell call. For a tested local bug run `python scripts/harness_cli.py gate <paths> --kind bug --self-check` before editing or loading skills. Use --require-review for uncertain core coverage. Add --project and --auto-start for tracked work, --resume for a continuation. Follow the JSON. Recheck at 4 or 6 files, a new module, or changed risk.
+If the traceback gives a location, read it directly. Otherwise locate the exact symbol and line with `python scripts/harness_cli.py inspect --locate handle_request src` using the actual symbol and module. Batch the gate with bounded excerpts of source and tests in one shell call. For a tested local bug run `python scripts/harness_cli.py gate <paths> --kind bug --self-check` before editing or loading skills. Use --require-review for uncertain core coverage. Add --project and --auto-start for tracked work, --resume for a continuation. Follow the JSON. Recheck at 4 or 9 files, a new module, or changed risk.
 
 ## Workflow and records
 
