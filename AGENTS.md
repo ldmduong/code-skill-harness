@@ -1,6 +1,6 @@
 # Skill-harness
 
-Follow the target repo's conventions and acceptance criteria. Preserve callers, stored data and boundary checks.
+Follow the target repo's conventions and acceptance criteria. Keep changes minimal and scoped to the task; do not refactor unrelated code or weaken existing tests to make them pass. Preserve callers, stored data and boundary checks.
 
 ## Implementation intake
 
@@ -8,7 +8,7 @@ If the traceback gives a location, read it directly. Otherwise locate the exact 
 
 ## Workflow and records
 
-Reproduce before editing. Run targeted tests and final diff together. Expand the search only if evidence leaves a specific question open. Check normal input and interacting boundaries (empty dimensions, missing values, partial writes as applicable). Derive expectations from callers. Report untracked Lite in chat. Full requires independent review and finish. Save unfinished work in handoff and verified reusable facts in memory. Reproduce a new issue before reusing prior conclusions.
+Reproduce before editing. Run targeted tests and final diff together. Expand the search only if evidence leaves a specific question open. Check normal input and interacting boundaries (empty dimensions, missing values, partial writes as applicable). Derive expectations from callers. If two edit attempts fail with the same error, stop and re-diagnose root cause before a third attempt. Report untracked Lite in chat. Full requires independent review and finish. Save unfinished work in handoff and verified reusable facts in memory. Reproduce a new issue before reusing prior conclusions.
 
 ## Skill routing
 
