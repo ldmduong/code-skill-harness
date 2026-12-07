@@ -1,8 +1,8 @@
-<!-- Add this section to the review-code skill when wiring it to implement-task. -->
+<!-- Add this section to the workflow-review skill when wiring it to implement-task. -->
 
 ## Work with implement-task
 
-When the review request includes a task ID, round, and candidate, follow the contract at `../implement-task/references/review-contract.md` relative to the review-code skill directory.
+When the review request includes a task ID, round, and candidate, follow the contract at `../implement-task/references/review-contract.md` relative to the workflow-review skill directory.
 
 1. Read the acceptance criteria supplied in the request and this task's prior findings. Consult the source plan when more context is needed.
 2. Review the exact submitted commit range or file snapshot against the acceptance criteria. Check the test evidence and the connected code.

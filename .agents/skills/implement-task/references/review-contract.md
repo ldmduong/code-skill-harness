@@ -1,4 +1,4 @@
-# Review contract between implement-task and review-code
+# Review contract between implement-task and workflow-review
 
 Both skills use this contract when exchanging review requests and findings through the project's `code-review.md`.
 
@@ -48,7 +48,7 @@ For additions, record the base revision when available so preflight can confirm 
 
 ## 2. Review entry
 
-Append a new entry to **Review rounds** in `code-review.md`. Keep previous rounds in the report.
+Keep only the latest verdict in **Review rounds** and unresolved findings in `code-review.md`. The review CLI archives prior records with the candidate artifacts and preserves the round limit. Replace the report only after validating the new verdict; retain the previous report if review fails.
 
 ```markdown
 ### Review [task ID] · Round [number] · [date and time]
@@ -83,11 +83,11 @@ For a file snapshot, use `**Snapshot ID:**` in place of `**Commit range:**`. Cop
 
 | Transition | Owner |
 | --- | --- |
-| Create `open` | `review-code` |
+| Create `open` | `workflow-review` |
 | `open` to `fixed` or `disputed` | `implement-task` records the resolution and evidence or reason. |
-| `fixed` to `verified` or `open` | `review-code` verifies or reopens with a reason. |
-| `disputed` to `wontfix` or `open` | `review-code` or the project owner resolves the dispute. |
-| `open` to `wontfix` | `review-code` withdraws the finding with a reason. |
+| `fixed` to `verified` or `open` | `workflow-review` verifies or reopens with a reason. |
+| `disputed` to `wontfix` or `open` | `workflow-review` or the project owner resolves the dispute. |
+| `open` to `wontfix` | `workflow-review` withdraws the finding with a reason. |
 
 Preserve all findings. Update the heading and the corresponding summary row when changing a finding's status.
 

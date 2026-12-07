@@ -56,7 +56,7 @@ The agent keeps reusable lessons in memory.md and points to unfinished work in a
 
 | Area | Available skills |
 | --- | --- |
-| Task workflow | [implement-task](.agents/skills/implement-task/SKILL.md), [read-code](.agents/skills/read-code/SKILL.md), [review-code](.agents/skills/review-code/SKILL.md) |
+| Task workflow | [implement-task](.agents/skills/implement-task/SKILL.md), [read-code](.agents/skills/read-code/SKILL.md), [workflow-review](.agents/skills/workflow-review/SKILL.md) |
 | Pre-release or focused security audit | [security-review](.agents/skills/security-review/SKILL.md) |
 | Architecture and delivery | [system-design](.agents/skills/system-design/SKILL.md), [backend](.agents/skills/backend/SKILL.md), [devops](.agents/skills/devops/SKILL.md), [mcp-builder](.agents/skills/mcp-builder/SKILL.md) |
 | Frontend and browser | [frontend-design](.agents/skills/frontend-design/SKILL.md), [webapp-testing](.agents/skills/webapp-testing/SKILL.md), [web-artifacts-builder](.agents/skills/web-artifacts-builder/SKILL.md) |
@@ -80,7 +80,7 @@ Original Code Skill Harness contributions are licensed under [Apache-2.0](LICENS
 | `frontend-design`, `mcp-builder`, `web-artifacts-builder`, `webapp-testing` | [Anthropic Agent Skills](https://github.com/anthropics/skills) | Apache-2.0. See [frontend-design](.agents/skills/frontend-design/LICENSE.txt), [mcp-builder](.agents/skills/mcp-builder/LICENSE.txt), [web-artifacts-builder](.agents/skills/web-artifacts-builder/LICENSE.txt), and [webapp-testing](.agents/skills/webapp-testing/LICENSE.txt). |
 | Theme presets and showcase in `frontend-design/references/` | [Anthropic Theme Factory](https://github.com/anthropics/skills/tree/main/skills/theme-factory) | [Apache-2.0 and upstream copyright notice](.agents/skills/frontend-design/references/theme-presets-LICENSE.txt) |
 | Small-change guidance in `AGENTS.md` | [Ponytail](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md) | [MIT notice](LICENSE.ponytail) |
-| PR analyzer in `review-code` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | [MIT notice](.agents/skills/review-code/LICENSE.upstream) |
+| PR analyzer in `workflow-review` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | [MIT notice](.agents/skills/workflow-review/LICENSE.upstream) |
 
 The per-project memory workflow was inspired by [Claude-Mem's search workflow](https://github.com/thedotmack/claude-mem/blob/main/docs/public/usage/search-tools.mdx).
 

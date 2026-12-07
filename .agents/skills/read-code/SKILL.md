@@ -23,6 +23,6 @@ Use `harness_cli.py inspect --find SYMBOL [module]` for tracked-file discovery. 
 
 ## Support code review
 
-When preparing context for `review-code`, return a short brief with the repository and snapshot, the code path and affected callers, and the tests or checks that cover the path. Include file and line references and turn uncertain concerns into concrete questions the reviewer can verify.
+When preparing context for `workflow-review`, return a short brief with the repository and snapshot, the code path and affected callers, and the tests or checks that cover the path. Include file and line references and turn uncertain concerns into concrete questions the reviewer can verify.
 
-For review requests from `implement-task`, use the same submitted commit range or file snapshot and refer to the [review contract](../implement-task/references/review-contract.md). The reviewer can use this skill again to trace a disputed path or check a suspected regression. `read-code` supplies evidence. `review-code` evaluates the evidence and records findings and verdicts.
+For review requests from `implement-task`, use the same submitted commit range or file snapshot and refer to the [review contract](../implement-task/references/review-contract.md). The reviewer can use this skill again to trace a disputed path or check a suspected regression. `read-code` supplies evidence. `workflow-review` evaluates the evidence and records findings and verdicts.

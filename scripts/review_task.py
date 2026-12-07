@@ -233,9 +233,17 @@ def record_verdict(project: Path, original: bytes | None, review: str, task: str
         f"- **Test evidence:** {evidence}\n- **Verdict:** {verdict}\n- **Summary:** {summary}\n"
         f"- **Verified findings:** {', '.join(sorted(verified_ids)) or 'None'}\n- **Reopened findings:** None\n"
     )
-    updated = findings_section + "## Review rounds" + rounds.rstrip() + "\n\n" + entry
+    # Keep unresolved findings across tasks; resolved details remain in the audit bundle.
+    findings_section = re.sub(
+        r"^#### CR-\d+ · \w+ · (?:verified|closed)\r?\n.*?(?=^#### |\Z)",
+        "", findings_section, flags=re.M | re.S,
+    )
+    updated = findings_section.rstrip() + "\n\n## Review rounds\n\n" + entry
     if errors := validate_records({"code-review.md": updated}):
         raise ValueError("\n".join(errors))
+    (manifest.parent / "previous-review.md").write_bytes(original or b"")
+    archive_name = sha256(str(project.resolve()).encode()).hexdigest() + "-review.md"
+    (manifest.parent / archive_name).write_bytes(updated.encode())
     replace_record(project / "code-review.md", original, updated.encode())
     return verdict
 

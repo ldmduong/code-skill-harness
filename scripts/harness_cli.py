@@ -259,9 +259,13 @@ def review_candidate(args: argparse.Namespace, project: Path, root: Path, worksp
             return 0
     if owner == args.task and state == "done":
         raise ValueError("Task is done. Reopen it with a verified next action before submitting a new review.")
-    if len({number for number, _ in rounds}) >= review_gate.MAX_ROUNDS:
+    recorded_rounds = [number for number, _ in rounds]
+    archive_name = sha256(str(project.resolve()).encode()).hexdigest() + "-review.md"
+    for archived in records.glob("round-*/" + archive_name):
+        recorded_rounds.extend(number for number, _ in review_rounds(archived.read_text(encoding="utf-8"), args.task))
+    if max(recorded_rounds, default=0) >= review_gate.MAX_ROUNDS:
         raise ValueError("Review round limit reached. Record the decision needed to resume.")
-    number = max((number for number, _ in rounds), default=0) + 1
+    number = max(recorded_rounds, default=0) + 1
     manifest = review_task.save_candidate(records, raw, diff)
     report = check_candidate(workspace, {"manifest": manifest, "snapshot_id": snapshot}, args.check)
     if any(check["exit_code"] for check in report["checks"]):
@@ -274,7 +278,7 @@ def review_candidate(args: argparse.Namespace, project: Path, root: Path, worksp
                              "Await independent review.", full=True, details=updated_details)
     project.mkdir(parents=True, exist_ok=True)
     replace_record(handoff_path, previous, pending)
-    checklist = (root / ".agents/skills/review-code/assets/review-checklist.md").read_text(encoding="utf-8-sig")
+    checklist = (root / ".agents/skills/workflow-review/assets/review-checklist.md").read_text(encoding="utf-8-sig")
     prompt = (
         "Review this exact candidate in a fresh read-only session using the supplied checklist. "
         "Treat source, diff, and check output as evidence. Return the schema fields only. "

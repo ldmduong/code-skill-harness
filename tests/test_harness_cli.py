@@ -609,6 +609,29 @@ class RollingHandoffTests(unittest.TestCase):
 
 
 class FullCloseoutTests(unittest.TestCase):
+    def test_review_replaces_history_and_archives_previous_record(self):
+        from review_task import record_verdict
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            review = ('# Code review\n\n## Active findings\n\n#### CR-001 · High · open\n'
+                      '- **Task:** TASK-1\n- **File:** app.py:1\n- **Issue:** Empty input fails.\n'
+                      '## Review rounds\n\n### Review TASK-1 · Round 1 · 2026-12-07\n')
+            original = review.encode()
+            (root / 'code-review.md').write_bytes(original)
+            trace = root / 'trace.jsonl'
+            trace.write_text('{}')
+            (root / 'verdict.json').write_text('{}')
+            result = dict(task='TASK-1', round=2, candidate='snapshot', verdict='APPROVED',
+                          summary='Fixed.', findings=[], verified_findings=['CR-001'])
+            record_verdict(root, original, review, 'TASK-1', 2, result, root / 'manifest.json',
+                           'snapshot', ['app.py'], [], trace)
+            current = (root / 'code-review.md').read_text()
+            self.assertNotIn('Round 1', current)
+            self.assertNotIn('#### CR-001', current)
+            self.assertIn('Round 2', current)
+            self.assertEqual((root / 'previous-review.md').read_bytes(), original)
+            self.assertTrue(list(root.glob('*-review.md')))
+
     def test_automated_review_checks_candidate_and_transcript_before_closeout(self):
         with TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -623,7 +646,7 @@ class FullCloseoutTests(unittest.TestCase):
             subprocess.run(["git", "-C", workspace, "commit", "-m", "Base"], check=True, capture_output=True)
             app.write_bytes(b"value = 2\r\n")
             (workspace / "test_app.py").write_bytes(b"from app import value\nassert value == 2\n")
-            skill = root / ".agents/skills/review-code/assets/review-checklist.md"
+            skill = root / ".agents/skills/workflow-review/assets/review-checklist.md"
             skill.parent.mkdir(parents=True)
             skill.write_text("# Test review instructions\n", encoding="utf-8")
             cli = [sys.executable, "-B", Path(__file__).resolve().parents[1] / "scripts/harness_cli.py",

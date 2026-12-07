@@ -12,4 +12,4 @@ Reproduce before editing. Run targeted tests and final diff together. Expand the
 
 ## Skill routing
 
-Load only the selected skill for missing details. Implementation → implement-task after gate. Trace → read-code. Review → review-code or security-review. Architecture → system-design. API → backend. Infrastructure → devops. UI → frontend-design or web-artifacts-builder. Browser tests → webapp-testing. MCP → mcp-builder. Docs → doc-coauthoring. Teaching → guided-learning. Benchmarks → eval-harness.
+Load only the selected skill for missing details. Implementation → implement-task after gate. Trace → read-code. Task review → workflow-review. Standalone review → standalone-review. Security → security-review. Architecture → system-design. API → backend. Infrastructure → devops. UI → frontend-design or web-artifacts-builder. Browser tests → webapp-testing. MCP → mcp-builder. Docs → doc-coauthoring. Teaching → guided-learning. Benchmarks → eval-harness.

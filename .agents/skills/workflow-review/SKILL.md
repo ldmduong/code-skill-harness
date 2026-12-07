@@ -1,9 +1,9 @@
 ---
-name: review-code
-description: Use when reviewing existing code, a diff, or a submitted task candidate for bugs, regressions, or missing tests.
+name: workflow-review
+description: Use when an agent requests a formal task candidate review within the harness workflow, with verdicts and findings recorded through the review contract.
 ---
 
-# Review Code
+# Workflow Review
 
 ## Establish the review scope
 
